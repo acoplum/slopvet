@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 584" width="1200" height="584" role="img" aria-label="SlopVet Before and After: catching AI PR slop in 0.14s and stamping a verified Proof Receipt">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+      .title { font-size: 18px; font-weight: 700; fill: #f0f6fc; }
+      .subtitle { font-size: 13px; fill: #8b949e; }
+      .pill-text { font-size: 11px; font-weight: 600; }
+      .panel-title { font-size: 13px; font-weight: 600; fill: #e6edf3; }
+      .file-label { font-size: 12px; font-weight: 600; fill: #c9d1d9; }
+      .code { font-size: 12px; fill: #e6edf3; }
+      .muted { font-size: 11.5px; fill: #8b949e; }
+      .cmd { font-size: 12px; font-weight: 600; fill: #79c0ff; }
+      .err { font-size: 11.5px; fill: #ff7b72; }
+      .warn { font-size: 11.5px; fill: #e3b341; }
+      .ok { font-size: 12px; font-weight: 600; fill: #3fb950; }
+      .ok-sub { font-size: 11.5px; fill: #7ee787; }
+    </style>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <rect x="1" y="1" width="1198" height="582" rx="14" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+
+  <!-- Top Header Bar -->
+  <text x="28" y="36" class="sans title">SlopVet</text>
+  <text x="108" y="36" class="sans subtitle">Deterministic PR Quality Gate &amp; Cryptographic Test-Proof Receipt</text>
+
+  <!-- Header Badges -->
+  <rect x="822" y="17" width="106" height="26" rx="13" fill="#161b22" stroke="#30363d"/>
+  <text x="875" y="34" text-anchor="middle" class="mono pill-text" fill="#79c0ff">0 LLM calls</text>
+
+  <rect x="938" y="17" width="124" height="26" rx="13" fill="#161b22" stroke="#30363d"/>
+  <text x="1000" y="34" text-anchor="middle" class="mono pill-text" fill="#3fb950">0.14s diff scan</text>
+
+  <rect x="1072" y="17" width="102" height="26" rx="13" fill="#161b22" stroke="#30363d"/>
+  <text x="1123" y="34" text-anchor="middle" class="mono pill-text" fill="#d2a8ff">Apache-2.0</text>
+
+  <line x1="24" y1="54" x2="1176" y2="54" stroke="#21262d" stroke-width="1"/>
+
+  <!-- ================= LEFT PANEL: BEFORE ================= -->
+  <rect x="24" y="68" width="546" height="492" rx="10" fill="#161b22" stroke="#6e2b2b" stroke-width="1.5"/>
+  <path d="M24 78 Q24 68 34 68 L560 68 Q570 68 570 78 L570 108 L24 108 Z" fill="#211518"/>
+  <line x1="24" y1="108" x2="570" y2="108" stroke="#6e2b2b" stroke-width="1"/>
+
+  <rect x="38" y="77" width="72" height="22" rx="11" fill="#da3633"/>
+  <text x="74" y="92" text-anchor="middle" class="sans pill-text" fill="#ffffff">BEFORE</text>
+  <text x="122" y="93" class="sans panel-title">Unvetted AI PR diff &amp; description</text>
+
+  <!-- Before Card 1: SV001 -->
+  <rect x="40" y="122" width="514" height="84" rx="8" fill="#0d1117" stroke="#30363d"/>
+  <text x="54" y="143" class="mono file-label">tests/test_billing.py</text>
+  <rect x="412" y="129" width="130" height="20" rx="10" fill="#3d1719" stroke="#f85149"/>
+  <text x="477" y="143" text-anchor="middle" class="mono pill-text" fill="#ff7b72">SV001 · Fake test</text>
+  <text x="54" y="168" class="mono code">def test_apply_discount():</text>
+  <text x="54" y="190" class="mono err">+   assert True  # passes without testing logic</text>
+
+  <!-- Before Card 2: SV003 -->
+  <rect x="40" y="218" width="514" height="84" rx="8" fill="#0d1117" stroke="#30363d"/>
+  <text x="54" y="239" class="mono file-label">src/billing.py</text>
+  <rect x="392" y="225" width="150" height="20" rx="10" fill="#3d1719" stroke="#f85149"/>
+  <text x="467" y="239" text-anchor="middle" class="mono pill-text" fill="#ff7b72">SV003 · Silent catch</text>
+  <text x="54" y="264" class="mono code">+   except Exception:</text>
+  <text x="54" y="286" class="mono err">+       pass  # swallows payment error silently</text>
+
+  <!-- Before Card 3: SV004 -->
+  <rect x="40" y="314" width="514" height="84" rx="8" fill="#0d1117" stroke="#30363d"/>
+  <text x="54" y="335" class="mono file-label">src/api.ts</text>
+  <rect x="386" y="321" width="156" height="20" rx="10" fill="#3d1719" stroke="#f85149"/>
+  <text x="464" y="335" text-anchor="middle" class="mono pill-text" fill="#ff7b72">SV004 · Type bypass</text>
+  <text x="54" y="360" class="mono err">+   // @ts-ignore</text>
+  <text x="54" y="382" class="mono err">+   return (payload as any).invoiceTotal;</text>
+
+  <!-- Before Card 4: SV006 + Unverified Claim -->
+  <rect x="40" y="410" width="514" height="134" rx="8" fill="#0d1117" stroke="#30363d"/>
+  <text x="54" y="431" class="mono file-label">PR_BODY.md</text>
+  <rect x="290" y="417" width="142" height="20" rx="10" fill="#332612" stroke="#d29922"/>
+  <text x="361" y="431" text-anchor="middle" class="mono pill-text" fill="#e3b341">SV006 · AI prose</text>
+  <rect x="440" y="417" width="102" height="20" rx="10" fill="#3d1719" stroke="#f85149"/>
+  <text x="491" y="431" text-anchor="middle" class="mono pill-text" fill="#ff7b72">No proof</text>
+  <text x="54" y="458" class="mono warn">"In today's fast-paced digital landscape, this</text>
+  <text x="54" y="478" class="mono warn"> seamless refactor unlocks full potential..."</text>
+  <text x="54" y="502" class="mono err">Hidden bidi char: U+202E (Trojan Source risk)</text>
+  <text x="54" y="526" class="mono muted">"All tests pass!"  — unverified claim, zero hash</text>
+
+  <!-- ================= CENTER ARROW ================= -->
+  <circle cx="600" cy="306" r="20" fill="#1f6feb" stroke="#58a6ff" stroke-width="1.5"/>
+  <path d="M592 306 L608 306 M602 300 L608 306 L602 312" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="600" y="344" text-anchor="middle" class="mono pill-text" fill="#79c0ff">0.14s</text>
+
+  <!-- ================= RIGHT PANEL: AFTER ================= -->
+  <rect x="630" y="68" width="546" height="492" rx="10" fill="#161b22" stroke="#238636" stroke-width="1.5"/>
+  <path d="M630 78 Q630 68 640 68 L1166 68 Q1176 68 1176 78 L1176 108 L630 108 Z" fill="#122117"/>
+  <line x1="630" y1="108" x2="1176" y2="108" stroke="#238636" stroke-width="1"/>
+
+  <rect x="644" y="77" width="66" height="22" rx="11" fill="#238636"/>
+  <text x="677" y="92" text-anchor="middle" class="sans pill-text" fill="#ffffff">AFTER</text>
+  <text x="722" y="93" class="sans panel-title">Caught deterministically, fixed &amp; stamped</text>
+
+  <!-- After Terminal 1: Check Output -->
+  <rect x="646" y="122" width="514" height="190" rx="8" fill="#0d1117" stroke="#30363d"/>
+  <text x="660" y="146" class="mono cmd">$ slopvet check --diff main...HEAD</text>
+  <text x="1146" y="146" text-anchor="end" class="mono muted">0.14s</text>
+  <text x="660" y="172" class="mono err">tests/test_billing.py:4  [error] SV001 Tautological test</text>
+  <text x="660" y="193" class="mono err">src/billing.py:18        [error] SV003 Silent except: pass</text>
+  <text x="660" y="214" class="mono err">src/api.ts:9             [error] SV004 @ts-ignore + as any</text>
+  <text x="660" y="235" class="mono warn">PR_BODY.md:1             [error] SV006 Bidi U+202E + slop</text>
+  <text x="660" y="261" class="mono err" font-weight="700">Summary: 4 file(s) | 4 error(s), 1 warning(s) | exit 1</text>
+  <line x1="660" y1="274" x2="1146" y2="274" stroke="#21262d" stroke-width="1"/>
+  <text x="660" y="297" class="mono ok">Fixed via MCP vet_diff: 0 error(s) in 0.12s (exit 0)</text>
+
+  <!-- After Terminal 2: Stamp Command -->
+  <rect x="646" y="324" width="514" height="74" rx="8" fill="#0d1117" stroke="#30363d"/>
+  <text x="660" y="348" class="mono cmd">$ slopvet stamp --base main -- pytest -q</text>
+  <text x="660" y="370" class="mono muted">42 passed in 1.38s  ·  bound to git HEAD + diff SHA-256</text>
+  <text x="660" y="388" class="mono ok-sub">Receipt ready to paste into PR description</text>
+
+  <!-- After Card 3: Verified Proof Receipt -->
+  <rect x="646" y="410" width="514" height="134" rx="8" fill="#0f2418" stroke="#2ea043" stroke-width="1.5"/>
+  <text x="662" y="437" class="sans ok" font-size="13.5">&#x2713; SlopVet Proof Receipt</text>
+  <rect x="836" y="421" width="68" height="20" rx="10" fill="#238636"/>
+  <text x="870" y="435" text-anchor="middle" class="mono pill-text" fill="#ffffff">verified</text>
+  <text x="1144" y="436" text-anchor="end" class="mono pill-text" fill="#79c0ff">diff sha256:9f3a...c21e</text>
+
+  <line x1="662" y1="451" x2="1144" y2="451" stroke="#1f4d2e" stroke-width="1"/>
+  <text x="662" y="476" class="mono code">Command: pytest -q · Exit: 0 · 42 passed, 0 failed (1.38s)</text>
+  <text x="662" y="500" class="mono code">AST / Prose Slop: 0 errors, 0 warnings across 4 files</text>
+  <text x="662" y="527" class="sans ok-sub">Change 1 byte after stamp? slopvet verify fails immediately (exit 1).</text>
+</svg>

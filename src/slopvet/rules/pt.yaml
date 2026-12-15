@@ -1,0 +1,242 @@
+version: 1
+lang: pt
+name: Portuguese (PT-BR) AI Prose, Cliche, and Structural Rules
+
+# Ported from acoplum/fatuus Layer 0 (Apache-2.0): all 36 PT-BR slop patterns
+# with safe deterministic replacements.
+slop_patterns:
+  - id: PT_SLOP_001
+    label: é importante ressaltar/destacar/notar/lembrar/salientar
+    pattern: '\bé importante (ressaltar|destacar|notar|lembrar|salientar)\b'
+    replacements:
+      - pattern: '\bé importante (ressaltar|destacar|notar|lembrar|salientar) que\b'
+        replacement: ''
+      - pattern: '\bé importante (ressaltar|destacar|notar|lembrar|salientar)\b'
+        replacement: ''
+
+  - id: PT_SLOP_002
+    label: no cenário atual
+    pattern: '\bno cenário atual\b'
+    replacements:
+      - pattern: '\bno cenário atual,?\b'
+        replacement: 'hoje,'
+
+  - id: PT_SLOP_003
+    label: no mundo de hoje
+    pattern: '\bno mundo de hoje\b'
+    replacements:
+      - pattern: '\bno mundo de hoje,?\b'
+        replacement: 'atualmente,'
+
+  - id: PT_SLOP_004
+    label: no mundo contemporâneo
+    pattern: '\bno mundo contemporâneo\b'
+    replacements:
+      - pattern: '\bno mundo contemporâneo,?\b'
+        replacement: 'hoje,'
+
+  - id: PT_SLOP_005
+    label: vale a pena notar/ressaltar/destacar
+    pattern: '\bvale a pena (notar|ressaltar|destacar)\b'
+    replacements:
+      - pattern: '\bvale a pena (notar|ressaltar|destacar) que\b'
+        replacement: ''
+      - pattern: '\bvale a pena (notar|ressaltar|destacar)\b'
+        replacement: 'vale \1'
+
+  - id: PT_SLOP_006
+    label: vale lembrar que
+    pattern: '\bvale lembrar que\b'
+    replacement: ''
+
+  - id: PT_SLOP_007
+    label: em suma
+    pattern: '\bem suma\b'
+    replacements:
+      - pattern: '\bem suma,?\b'
+        replacement: 'resumindo,'
+
+  - id: PT_SLOP_008
+    label: em conclusão
+    pattern: '\bem conclusão\b'
+    replacements:
+      - pattern: '\bem conclusão,?\b'
+        replacement: 'portanto,'
+
+  - id: PT_SLOP_009
+    label: por fim, mas não menos importante
+    pattern: '\bpor fim, mas não menos importante\b'
+    replacements:
+      - pattern: '\bpor fim, mas não menos importante,?\b'
+        replacement: 'finalmente,'
+
+  - id: PT_SLOP_010
+    label: como mencionado anteriormente
+    pattern: '\bcomo mencionado anteriormente\b'
+    replacements:
+      - pattern: '\bcomo mencionado anteriormente,?\b'
+        replacement: 'como mencionado,'
+
+  - id: PT_SLOP_011
+    label: um divisor de águas
+    pattern: '\bum divisor de águas\b'
+    replacement: 'um marco'
+
+  - id: PT_SLOP_012
+    label: desempenha um papel fundamental/crucial/vital/central
+    pattern: '\bdesempenha um papel (fundamental|crucial|vital|central)\b'
+    replacement: 'é essencial'
+
+  - id: PT_SLOP_013
+    label: uma ampla gama de
+    pattern: '\buma ampla gama de\b'
+    replacement: 'vários'
+
+  - id: PT_SLOP_014
+    label: uma vasta gama de
+    pattern: '\buma vasta gama de\b'
+    replacement: 'vários'
+
+  - id: PT_SLOP_015
+    label: um vislumbre de
+    pattern: '\bum vislumbre de\b'
+    replacement: 'uma visão de'
+
+  - id: PT_SLOP_016
+    label: mergulhar fundo/mais fundo em
+    pattern: '\bmergulhar (fundo|mais fundo) em\b'
+    replacements:
+      - pattern: '\bmergulhar (?:mais )?fundo em\b'
+        replacement: 'aprofundar em'
+      - pattern: '\bmergulhar em\b'
+        replacement: 'explorar'
+
+  - id: PT_SLOP_017
+    label: desvendar os segredos
+    pattern: '\bdesvendar os segredos\b'
+    replacement: 'analisar'
+
+  - id: PT_SLOP_018
+    label: farol de esperança/inovação/luz
+    pattern: '\bfarol de (esperança|inovação|luz)\b'
+    replacement: 'referência'
+
+  - id: PT_SLOP_019
+    label: tapeçaria vibrante/complexa/cultural
+    pattern: '\btapeçaria (vibrante|complexa|cultural)\b'
+    replacement: 'estrutura'
+
+  - id: PT_SLOP_020
+    label: um testemunho de/do/da/vivo
+    pattern: '\bum testemunho (de|do|da|vivo)\b'
+    replacement: 'uma prova'
+
+  - id: PT_SLOP_021
+    label: essencial para garantir
+    pattern: '\bessencial para garantir\b'
+    replacement: 'necessário para garantir'
+
+  - id: PT_SLOP_022
+    label: sempre em constante evolução
+    pattern: '\bsempre em constante evolução\b'
+    replacement: 'em evolução'
+
+  - id: PT_SLOP_023
+    label: impulsionar o crescimento
+    pattern: '\bimpulsionar o crescimento\b'
+    replacement: 'acelerar o crescimento'
+
+  - id: PT_SLOP_024
+    label: podemos concluir que
+    pattern: '\bpodemos concluir que\b'
+    replacement: 'conclui-se que'
+
+  - id: PT_SLOP_025
+    label: é inegável que
+    pattern: '\bé inegável que\b'
+    replacement: ''
+
+  - id: PT_SLOP_026
+    label: cabe destacar que
+    pattern: '\bcabe destacar que\b'
+    replacement: ''
+
+  - id: PT_SLOP_027
+    label: nos dias de hoje
+    pattern: '\bnos dias de hoje\b'
+    replacements:
+      - pattern: '\bnos dias de hoje,?\b'
+        replacement: 'hoje,'
+
+  - id: PT_SLOP_028
+    label: diante desse cenário
+    pattern: '\bdiante desse cenário\b'
+    replacements:
+      - pattern: '\bdiante desse cenário,?\b'
+        replacement: 'diante disso,'
+
+  - id: PT_SLOP_029
+    label: cada vez mais presente
+    pattern: '\bcada vez mais presente\b'
+    replacement: 'mais presente'
+
+  - id: PT_SLOP_030
+    label: uma verdadeira revolução
+    pattern: '\buma verdadeira revolução\b'
+    replacement: 'uma mudança grande'
+
+  - id: PT_SLOP_031
+    label: mudança de paradigma
+    pattern: '\bmudança de paradigma\b'
+    replacement: 'mudança de modelo'
+
+  - id: PT_SLOP_032
+    label: abordagem holística
+    pattern: '\babordagem holística\b'
+    replacement: 'abordagem ampla'
+
+  - id: PT_SLOP_033
+    label: embarcar em uma jornada
+    pattern: '\bembarcar em uma jornada\b'
+    replacement: 'começar'
+
+  - id: PT_SLOP_034
+    label: elevar o nível/patamar
+    pattern: '\belevar o (nível|patamar)\b'
+    replacement: 'melhorar'
+
+  - id: PT_SLOP_035
+    label: desbloquear o potencial
+    pattern: '\bdesbloquear o potencial\b'
+    replacement: 'aproveitar o potencial'
+
+  - id: PT_SLOP_036
+    label: é fundamental compreender/entender/destacar
+    pattern: '\bé fundamental (compreender|entender|destacar)\b'
+    replacement: 'é preciso \1'
+
+# Structural AI prose patterns in PT-BR (ported from Fatuus + high-precision additions).
+structural_patterns:
+  - id: PT_STRUCT_001
+    name: "negação contrastiva (não é X, é Y)"
+    pattern: '\bnão é (?:apenas|só|somente) [^.!?\n]{1,60}[,;]\s+(?:é|mas)\b'
+
+  - id: PT_STRUCT_002
+    name: "não apenas X, mas também Y"
+    pattern: '\bnão (?:apenas|só) [^.!?\n]{1,60},?\s+mas também\b'
+
+  - id: PT_STRUCT_003
+    name: "não se trata de X, mas Y"
+    pattern: '\bnão se trata (?:apenas |só )?de [^.!?\n]{1,60},\s+mas\b'
+
+  - id: PT_STRUCT_004
+    name: "mais do que X, é Y"
+    pattern: '\bmais do que (?:apenas |só )?[^.!?\n]{1,60}[,;\u2013\u2014-]\s+(?:é|trata-se)\b'
+
+  - id: PT_STRUCT_005
+    name: "seja você X ou Y"
+    pattern: '\bseja você um[a]? [^.!?\n]{1,60}\bou um[a]? \w+'
+
+  - id: PT_STRUCT_006
+    name: "lista triádica de adjetivos genéricos"
+    pattern: '\b(?:rápid[oa]|modern[oa]|escalável|confiável|modular|flexível|eficiente|segur[oa]|intuitiv[oa]|poderos[oa]|ágil|dinâmic[oa]|inovador[a]?),\s+(?:rápid[oa]|modern[oa]|escalável|confiável|modular|flexível|eficiente|segur[oa]|intuitiv[oa]|poderos[oa]|ágil|dinâmic[oa]|inovador[a]?),?\s+e\s+(?:rápid[oa]|modern[oa]|escalável|confiável|modular|flexível|eficiente|segur[oa]|intuitiv[oa]|poderos[oa]|ágil|dinâmic[oa]|inovador[a]?)\b'

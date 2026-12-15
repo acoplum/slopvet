@@ -1,0 +1,370 @@
+version: 1
+lang: en
+name: English AI Prose, Cliche, and Structural Rules
+
+# High-precision AI slop cliches with safe deterministic replacements.
+# Multi-variant rules list longer phrases first so trailing connectors like "that"
+# or "of" are stripped cleanly during sanitization.
+slop_patterns:
+  - id: EN_SLOP_001
+    label: delve into
+    pattern: '\bdelve(?:s|d)? into\b'
+    replacements:
+      - pattern: '\bdelves into\b'
+        replacement: 'explores'
+      - pattern: '\bdelved into\b'
+        replacement: 'explored'
+      - pattern: '\bdelve into\b'
+        replacement: 'explore'
+
+  - id: EN_SLOP_002
+    label: a testament to
+    pattern: '\ba testament to\b'
+    replacement: 'evidence of'
+
+  - id: EN_SLOP_003
+    label: tapestry of
+    pattern: '\btapestry of\b'
+    replacement: 'mix of'
+
+  - id: EN_SLOP_004
+    label: beacon of
+    pattern: '\bbeacon of\b'
+    replacement: 'guide for'
+
+  - id: EN_SLOP_005
+    label: crucial role
+    pattern: '\bcrucial role\b'
+    replacement: 'key role'
+
+  - id: EN_SLOP_006
+    label: pivotal moment/role/step
+    pattern: '\bpivotal (moment|role|step)\b'
+    replacement: 'essential \1'
+
+  - id: EN_SLOP_007
+    label: game-changer
+    pattern: '\bgame-chang(?:er|ing)\b'
+    replacements:
+      - pattern: '\bgame-changer\b'
+        replacement: 'significant change'
+      - pattern: '\bgame-changing\b'
+        replacement: 'significant'
+
+  - id: EN_SLOP_008
+    label: it is important to note/remember/highlight
+    pattern: '\bit is important to (note|remember|highlight)\b'
+    replacements:
+      - pattern: '\bit is important to (note|remember|highlight) that\b'
+        replacement: ''
+      - pattern: '\bit is important to (note|remember|highlight)\b'
+        replacement: ''
+
+  - id: EN_SLOP_009
+    label: in today's fast-paced/digital landscape/world
+    pattern: '\bin today''s (fast-paced|world|digital landscape)\b'
+    replacements:
+      - pattern: '\bin today''s fast-paced digital landscape,?\b'
+        replacement: 'currently,'
+      - pattern: '\bin today''s fast-paced world,?\b'
+        replacement: 'today,'
+      - pattern: '\bin today''s fast-paced\b'
+        replacement: 'current'
+      - pattern: '\bin today''s digital landscape,?\b'
+        replacement: 'currently,'
+      - pattern: '\bin today''s world,?\b'
+        replacement: 'today,'
+
+  - id: EN_SLOP_010
+    label: navigating the landscape
+    pattern: '\bnavigating the landscape\b'
+    replacements:
+      - pattern: '\bnavigating the landscape of\b'
+        replacement: 'managing'
+      - pattern: '\bnavigating the landscape\b'
+        replacement: 'finding a path'
+
+  - id: EN_SLOP_011
+    label: harnessing the power of
+    pattern: '\bharnessing the power of\b'
+    replacement: 'using'
+
+  - id: EN_SLOP_012
+    label: unleash(ing) the potential
+    pattern: '\bunleash(ing)? the potential\b'
+    replacements:
+      - pattern: '\bunleash(ing)? the potential of\b'
+        replacement: 'enabling'
+      - pattern: '\bunleashing the potential\b'
+        replacement: 'realizing the potential'
+      - pattern: '\bunleash the potential\b'
+        replacement: 'realize the potential'
+
+  - id: EN_SLOP_013
+    label: a myriad of
+    pattern: '\ba myriad of\b'
+    replacement: 'many'
+
+  - id: EN_SLOP_014
+    label: a plethora of
+    pattern: '\ba plethora of\b'
+    replacement: 'many'
+
+  - id: EN_SLOP_015
+    label: fostering a sense of
+    pattern: '\bfostering a sense of\b'
+    replacement: 'building'
+
+  - id: EN_SLOP_016
+    label: poised to
+    pattern: '\bpoised to\b'
+    replacement: 'set to'
+
+  - id: EN_SLOP_017
+    label: underscores the need
+    pattern: '\bunderscores the need\b'
+    replacement: 'shows the need'
+
+  - id: EN_SLOP_018
+    label: vibrant ecosystem
+    pattern: '\bvibrant ecosystem\b'
+    replacement: 'active ecosystem'
+
+  - id: EN_SLOP_019
+    label: in conclusion
+    pattern: '\bin conclusion\b'
+    replacements:
+      - pattern: '\bin conclusion,?\b'
+        replacement: 'in summary,'
+
+  - id: EN_SLOP_020
+    label: last but not least
+    pattern: '\blast but not least\b'
+    replacements:
+      - pattern: '\blast but not least,?\b'
+        replacement: 'finally,'
+
+  - id: EN_SLOP_021
+    label: ever-evolving
+    pattern: '\bever-evolving\b'
+    replacement: 'changing'
+
+  - id: EN_SLOP_022
+    label: ever-changing
+    pattern: '\bever-changing\b'
+    replacement: 'changing'
+
+  - id: EN_SLOP_023
+    label: in the realm of
+    pattern: '\bin the realm of\b'
+    replacement: 'in'
+
+  - id: EN_SLOP_024
+    label: at the end of the day
+    pattern: '\bat the end of the day\b'
+    replacements:
+      - pattern: '\bat the end of the day,?\b'
+        replacement: 'ultimately,'
+
+  - id: EN_SLOP_025
+    label: when it comes to
+    pattern: '\bwhen it comes to\b'
+    replacement: 'for'
+
+  - id: EN_SLOP_026
+    label: it is/it's worth noting
+    pattern: '\bit(''| i)s worth noting\b'
+    replacements:
+      - pattern: '\bit(''| i)s worth noting that\b'
+        replacement: ''
+      - pattern: '\bit(''| i)s worth noting\b'
+        replacement: ''
+
+  - id: EN_SLOP_027
+    label: needless to say
+    pattern: '\bneedless to say\b'
+    replacements:
+      - pattern: '\bneedless to say,?\b'
+        replacement: ''
+
+  - id: EN_SLOP_028
+    label: embark on a journey
+    pattern: '\bembark on a journey\b'
+    replacement: 'start'
+
+  - id: EN_SLOP_029
+    label: dive deep(er) into
+    pattern: '\bdive (deep|deeper) into\b'
+    replacement: 'examine'
+
+  - id: EN_SLOP_030
+    label: treasure trove of
+    pattern: '\btreasure trove of\b'
+    replacement: 'rich source of'
+
+  - id: EN_SLOP_031
+    label: paradigm shift
+    pattern: '\bparadigm shift\b'
+    replacement: 'major shift'
+
+  - id: EN_SLOP_032
+    label: holistic approach
+    pattern: '\bholistic approach\b'
+    replacement: 'broad approach'
+
+  - id: EN_SLOP_033
+    label: seamlessly integrate
+    pattern: '\bseamlessly integrate(s|d)?\b'
+    replacement: 'integrate\1 smoothly'
+
+  - id: EN_SLOP_034
+    label: elevate your
+    pattern: '\belevate your\b'
+    replacement: 'improve your'
+
+  - id: EN_SLOP_035
+    label: unlock(ing) the power/potential/secrets
+    pattern: '\bunlock(ing)? the (full )?(power|potential|secrets)\b'
+    replacements:
+      - pattern: '\bunlocking the (full )?(power|potential|secrets) of\b'
+        replacement: 'making full use of'
+      - pattern: '\bunlock the (full )?(power|potential|secrets) of\b'
+        replacement: 'make the most of'
+      - pattern: '\bunlocking the (full )?(power|potential|secrets)\b'
+        replacement: 'using the \2'
+      - pattern: '\bunlock the (full )?(power|potential|secrets)\b'
+        replacement: 'use the \2'
+
+  - id: EN_SLOP_036
+    label: seamless refactor/experience/transition
+    pattern: '\bseamless (refactor|experience|transition|integration)\b'
+    replacement: 'clean \1'
+
+  - id: EN_SLOP_037
+    label: comprehensive overview
+    pattern: '\bcomprehensive overview\b'
+    replacement: 'overview'
+
+  - id: EN_SLOP_038
+    label: leverage the power of
+    pattern: '\bleverag(?:e|ing) the power of\b'
+    replacements:
+      - pattern: '\bleveraging the power of\b'
+        replacement: 'using'
+      - pattern: '\bleverage the power of\b'
+        replacement: 'use'
+
+  - id: EN_SLOP_039
+    label: cutting-edge
+    pattern: '\bcutting-edge\b'
+    replacement: 'modern'
+
+  - id: EN_SLOP_040
+    label: pave the way for
+    pattern: '\bpav(?:e|es|ed|ing) the way for\b'
+    replacements:
+      - pattern: '\bpaves the way for\b'
+        replacement: 'enables'
+      - pattern: '\bpaved the way for\b'
+        replacement: 'enabled'
+      - pattern: '\bpaving the way for\b'
+        replacement: 'enabling'
+      - pattern: '\bpave the way for\b'
+        replacement: 'enable'
+
+  - id: EN_SLOP_041
+    label: at the forefront of
+    pattern: '\bat the forefront of\b'
+    replacement: 'leading'
+
+  - id: EN_SLOP_042
+    label: bridge the gap between
+    pattern: '\bbridg(?:e|es|ed|ing) the gap between\b'
+    replacements:
+      - pattern: '\bbridges the gap between\b'
+        replacement: 'connects'
+      - pattern: '\bbridged the gap between\b'
+        replacement: 'connected'
+      - pattern: '\bbridging the gap between\b'
+        replacement: 'connecting'
+      - pattern: '\bbridge the gap between\b'
+        replacement: 'connect'
+
+  - id: EN_SLOP_043
+    label: double-edged sword
+    pattern: '\bdouble-edged sword\b'
+    replacement: 'trade-off'
+
+  - id: EN_SLOP_044
+    label: serves as a reminder
+    pattern: '\bserves as a reminder\b'
+    replacement: 'shows'
+
+  - id: EN_SLOP_045
+    label: deep dive into
+    pattern: '\bdeep dive into\b'
+    replacement: 'detailed look at'
+
+# Structural AI prose patterns: flagged for manual rewrite, never deleted blindly.
+structural_patterns:
+  - id: EN_STRUCT_001
+    name: "not only X but (also) Y"
+    pattern: '\bnot only [^.!?\n]{1,60}\bbut(?: also)?\b'
+
+  - id: EN_STRUCT_002
+    name: "contrastive reframing (it's not just/about X, it's Y)"
+    pattern: '\bit''?s not (?:just |only |merely )?(?:about )?[^.!?\n]{1,60}[,;\u2013\u2014-]\s+(?:it''?s|but)\b'
+
+  - id: EN_STRUCT_003
+    name: "whether you're X or Y"
+    pattern: '\bwhether you''?re an? [^.!?\n]{1,60}\bor an? \w+'
+
+  - id: EN_STRUCT_004
+    name: "contrastive reframing (more than just X, it's Y)"
+    pattern: '\bmore than just [^.!?\n]{1,60}[,;\u2013\u2014-]\s+(?:it''?s|this is)\b'
+
+  - id: EN_STRUCT_005
+    name: "contrastive reframing (less about X and more about Y)"
+    pattern: '\bless about [^.!?\n]{1,50}\band more about\b'
+
+  - id: EN_STRUCT_006
+    name: "filler opener (in a world/era where)"
+    pattern: '\bin an? (?:world|era|age) (?:where|of) [^,.!?\n]{1,60},'
+
+  - id: EN_STRUCT_007
+    name: "filler opener (as we navigate/enter)"
+    pattern: '\bas we (?:navigate|enter|move into) [^,.!?\n]{1,50},'
+
+  - id: EN_STRUCT_008
+    name: "triadic buzzword adjective list"
+    pattern: '\b(?:fast|clean|modern|seamless|intuitive|scalable|reliable|modular|flexible|efficient|powerful|secure|maintainable|lightweight|resilient|robust|streamlined|comprehensive|dynamic|innovative),\s+(?:fast|clean|modern|seamless|intuitive|scalable|reliable|modular|flexible|efficient|powerful|secure|maintainable|lightweight|resilient|robust|streamlined|comprehensive|dynamic|innovative),?\s+and\s+(?:fast|clean|modern|seamless|intuitive|scalable|reliable|modular|flexible|efficient|powerful|secure|maintainable|lightweight|resilient|robust|streamlined|comprehensive|dynamic|innovative)\b'
+
+  - id: EN_STRUCT_009
+    name: "triadic buzzword verb list"
+    pattern: '\b(?:streamline|optimize|elevate|empower|accelerate|enhance|transform|simplify|supercharge|modernize|automate|unlock)(?:s|ed|ing)?,\s+(?:streamline|optimize|elevate|empower|accelerate|enhance|transform|simplify|supercharge|modernize|automate|unlock)(?:s|ed|ing)?,?\s+and\s+(?:streamline|optimize|elevate|empower|accelerate|enhance|transform|simplify|supercharge|modernize|automate|unlock)(?:s|ed|ing)?\b'
+
+  - id: EN_STRUCT_010
+    name: "rhetorical suspense opener (here's why that matters)"
+    pattern: '\b(?:here''?s why (?:that|this|it) matters|here''?s the (?:thing|catch|kicker)|the (?:bottom line|takeaway)\??)[:\u2014-]'
+    any_anchors: ["here's", "heres", "bottom line", "takeaway"]
+
+  - id: EN_STRUCT_011
+    name: "conversational filler transition (let's dive in)"
+    pattern: '\blet''?s (?:dive (?:right )?in|break (?:it|this) down|unpack (?:it|this)|take a closer look)\b'
+
+  - id: EN_STRUCT_012
+    name: "hyperbolic negation opener (gone are the days)"
+    pattern: '\bgone are the days (?:of|when)\b'
+
+  - id: EN_STRUCT_013
+    name: "synthetic framing (imagine a world / think of it as)"
+    pattern: '\b(?:imagine a world where|picture a future where|think of (?:it|this) as an?)\b'
+    any_anchors: ["imagine a world where", "picture a future where", "think of it as", "think of this as"]
+
+  - id: EN_STRUCT_014
+    name: "hollow PR summary (overall, this change represents)"
+    pattern: '\boverall,\s+this (?:change|update|refactor|pr|pull request|approach) (?:represents|ensures|delivers|provides)\b'
+
+  - id: EN_STRUCT_015
+    name: "synthetic emphasis (truly matters)"
+    pattern: '\bwhile [^.!?\n]{1,50},\s+[^.!?\n]{1,50}\btruly matters\b'

@@ -1,0 +1,351 @@
+name: "SlopVet"
+description: "Deterministic (<1s, zero-LLM) AST diff linter, prose/Unicode scanner, and Proof Receipt verifier for PRs."
+author: "Acoplum"
+
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  paths:
+    description: "Space-separated file or directory paths to analyze when diff mode is inactive."
+    required: false
+    default: "."
+  diff:
+    description: "Git diff revspec (e.g. main...HEAD). Auto-detects base...head on pull_request events when empty."
+    required: false
+    default: ""
+  lang:
+    description: "Prose rule pack language ('en' or 'pt')."
+    required: false
+    default: "en"
+  fail-above:
+    description: "Fail when synthetic prose score exceeds this threshold (0-100)."
+    required: false
+    default: "30"
+  format:
+    description: "Output format: sarif, text, json, or markdown."
+    required: false
+    default: "sarif"
+  sarif-file:
+    description: "Destination path for the SARIF 2.1.0 report when format is 'sarif'."
+    required: false
+    default: "slopvet.sarif"
+  verify-receipt:
+    description: "When 'true', verify a SlopVet Proof Receipt from pr-body-file or the PR description."
+    required: false
+    default: "false"
+  pr-body-file:
+    description: "Optional path to a PR description Markdown file for SV006 checking and/or receipt verification."
+    required: false
+    default: ""
+  pubkey:
+    description: "Optional path to an Ed25519 public key PEM for verifying 'ed25519-signed' receipts."
+    required: false
+    default: ""
+  config:
+    description: "Optional path to .slopvet.toml configuration file."
+    required: false
+    default: ""
+  install-source:
+    description: "Optional package spec or local path installed via uv. Defaults to the checked-out action repository (github.action_path) so uses: acoplum/slopvet@v0 works out of the box with zero PyPI dependency."
+    required: false
+    default: ""
+
+outputs:
+  findings-count:
+    description: "Total number of SlopVet findings reported."
+    value: ${{ steps.run-slopvet.outputs.findings-count }}
+  sarif-file:
+    description: "Path to the written SARIF 2.1.0 file (empty if format is not 'sarif')."
+    value: ${{ steps.run-slopvet.outputs.sarif-file }}
+  receipt-verified:
+    description: "Proof Receipt verification status: 'true', 'false', or 'skipped'."
+    value: ${{ steps.run-slopvet.outputs.receipt-verified }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: false
+
+    - name: Run SlopVet
+      id: run-slopvet
+      shell: bash
+      env:
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_DIFF: ${{ inputs.diff }}
+        INPUT_LANG: ${{ inputs.lang }}
+        INPUT_FAIL_ABOVE: ${{ inputs.fail-above }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_VERIFY_RECEIPT: ${{ inputs.verify-receipt }}
+        INPUT_PR_BODY_FILE: ${{ inputs.pr-body-file }}
+        INPUT_PUBKEY: ${{ inputs.pubkey }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_INSTALL_SOURCE: ${{ inputs.install-source }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+
+        VENV_DIR="${RUNNER_TEMP:-/tmp}/slopvet-action-venv"
+        uv venv --python ">=3.10" --clear "$VENV_DIR"
+        if [ -x "$VENV_DIR/bin/python" ]; then
+          PY_BIN="$VENV_DIR/bin/python"
+          SLOPVET_BIN="$VENV_DIR/bin/slopvet"
+        else
+          PY_BIN="$VENV_DIR/Scripts/python.exe"
+          SLOPVET_BIN="$VENV_DIR/Scripts/slopvet.exe"
+        fi
+
+        uv pip install --python "$PY_BIN" --quiet "${INPUT_INSTALL_SOURCE:-$ACTION_PATH}"
+
+        SLOPVET_BIN="$SLOPVET_BIN" "$PY_BIN" - <<'PY'
+        import json
+        import os
+        import re
+        import shlex
+        import subprocess
+        import sys
+        from pathlib import Path
+
+
+        def write_outputs(outputs: dict[str, str]) -> None:
+            gh_output = os.environ.get("GITHUB_OUTPUT", "")
+            if not gh_output:
+                return
+            with open(gh_output, "a", encoding="utf-8") as fh:
+                for key, val in outputs.items():
+                    clean_val = str(val).replace("\r", " ").replace("\n", " ")
+                    fh.write(f"{key}={clean_val}\n")
+
+
+        def git_ok(args: list[str]) -> bool:
+            proc = subprocess.run(
+                ["git", *args],
+                capture_output=True,
+                text=True,
+                shell=False,
+                check=False,
+            )
+            return proc.returncode == 0
+
+
+        def load_event_payload() -> dict:
+            event_path = os.environ.get("GITHUB_EVENT_PATH", "").strip()
+            if not event_path:
+                return {}
+            path = Path(event_path)
+            if not path.is_file():
+                return {}
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                return data if isinstance(data, dict) else {}
+            except (OSError, json.JSONDecodeError):
+                return {}
+
+
+        def detect_pr_diff_ref(event: dict) -> str:
+            event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+            if event_name not in ("pull_request", "pull_request_target"):
+                return ""
+
+            pr = event.get("pull_request")
+            if isinstance(pr, dict):
+                base_sha = str((pr.get("base") or {}).get("sha") or "").strip()
+                head_sha = str((pr.get("head") or {}).get("sha") or "").strip()
+                if base_sha and head_sha:
+                    if not git_ok(["cat-file", "-e", f"{base_sha}^{{commit}}"]):
+                        git_ok(["fetch", "--no-tags", "--depth=1", "origin", base_sha])
+                    if not git_ok(["cat-file", "-e", f"{head_sha}^{{commit}}"]):
+                        git_ok(["fetch", "--no-tags", "--depth=1", "origin", head_sha])
+                    base_ok = git_ok(["cat-file", "-e", f"{base_sha}^{{commit}}"])
+                    head_ok = git_ok(["cat-file", "-e", f"{head_sha}^{{commit}}"])
+                    if base_ok and head_ok:
+                        if git_ok(["merge-base", base_sha, head_sha]):
+                            return f"{base_sha}...{head_sha}"
+                        return f"{base_sha}..{head_sha}"
+
+            base_ref = os.environ.get("GITHUB_BASE_REF", "").strip()
+            if base_ref:
+                remote_ref = f"origin/{base_ref}"
+                if not git_ok(["cat-file", "-e", f"{remote_ref}^{{commit}}"]):
+                    git_ok(["fetch", "--no-tags", "--depth=1", "origin", base_ref])
+                if git_ok(["cat-file", "-e", f"{remote_ref}^{{commit}}"]):
+                    if git_ok(["merge-base", remote_ref, "HEAD"]):
+                        return f"{remote_ref}...HEAD"
+                    return f"{remote_ref}..HEAD"
+
+            return ""
+
+
+        def count_text_findings(text: str) -> int:
+            match = re.search(
+                r"Summary:\s+\d+\s+file\(s\)\s+checked\s+\|\s+(\d+)\s+error\(s\),\s+(\d+)\s+warning\(s\)",
+                text,
+            )
+            if match:
+                return int(match.group(1)) + int(match.group(2))
+            return sum(
+                1
+                for line in text.splitlines()
+                if re.search(r"\[(error|warning|note)\]\s+SV\d+", line)
+            )
+
+
+        def count_markdown_findings(text: str) -> int:
+            return sum(
+                1
+                for line in text.splitlines()
+                if re.match(r"^- `[^`]+` \*\*\[(error|warning|note)\]\*\* `SV\d+`", line)
+            )
+
+
+        slopvet_bin = os.environ["SLOPVET_BIN"]
+        raw_paths = os.environ.get("INPUT_PATHS", ".").strip()
+        raw_diff = os.environ.get("INPUT_DIFF", "").strip()
+        lang = os.environ.get("INPUT_LANG", "en").strip() or "en"
+        fail_above = os.environ.get("INPUT_FAIL_ABOVE", "30").strip() or "30"
+        fmt = os.environ.get("INPUT_FORMAT", "sarif").strip().lower() or "sarif"
+        sarif_file = os.environ.get("INPUT_SARIF_FILE", "slopvet.sarif").strip() or "slopvet.sarif"
+        verify_flag = os.environ.get("INPUT_VERIFY_RECEIPT", "false").strip().lower() in (
+            "true",
+            "1",
+            "yes",
+        )
+        pr_body_file = os.environ.get("INPUT_PR_BODY_FILE", "").strip()
+        pubkey = os.environ.get("INPUT_PUBKEY", "").strip()
+        config_path = os.environ.get("INPUT_CONFIG", "").strip()
+
+        event = load_event_payload()
+
+        diff_ref = raw_diff
+        if not diff_ref and raw_paths in ("", "."):
+            diff_ref = detect_pr_diff_ref(event)
+
+        check_cmd: list[str] = [
+            slopvet_bin,
+            "check",
+            "--lang",
+            lang,
+            "--fail-above",
+            fail_above,
+            "--format",
+            fmt,
+        ]
+        if config_path:
+            check_cmd.extend(["--config", config_path])
+
+        if diff_ref:
+            check_cmd.extend(["--diff", diff_ref])
+            if raw_paths and raw_paths != ".":
+                check_cmd.extend(shlex.split(raw_paths))
+        else:
+            check_cmd.extend(shlex.split(raw_paths or "."))
+
+        if pr_body_file:
+            check_cmd.extend(["--pr-body", pr_body_file])
+
+        print(f"Running: {' '.join(check_cmd)}")
+        check_proc = subprocess.run(
+            check_cmd,
+            capture_output=True,
+            text=True,
+            shell=False,
+            check=False,
+        )
+        if check_proc.stderr:
+            sys.stderr.write(check_proc.stderr)
+
+        findings_count = 0
+        sarif_file_out = ""
+
+        if fmt == "sarif" and check_proc.returncode in (0, 1) and check_proc.stdout.strip():
+            sarif_data = json.loads(check_proc.stdout)
+            sarif_path = Path(sarif_file)
+            sarif_path.parent.mkdir(parents=True, exist_ok=True)
+            sarif_path.write_text(check_proc.stdout, encoding="utf-8")
+            sarif_file_out = sarif_file
+
+            runs = sarif_data.get("runs") or []
+            results = [res for run in runs for res in (run.get("results") or [])]
+            findings_count = len(results)
+            print(
+                f"SlopVet SARIF 2.1.0 written to {sarif_file} "
+                f"({findings_count} finding(s), exit {check_proc.returncode})"
+            )
+            for item in results[:50]:
+                loc = ((item.get("locations") or [{}])[0]).get("physicalLocation") or {}
+                uri = (loc.get("artifactLocation") or {}).get("uri", "?")
+                line = (loc.get("region") or {}).get("startLine", 1)
+                level = item.get("level", "warning")
+                rule_id = item.get("ruleId", "SV006")
+                msg = (item.get("message") or {}).get("text", "")
+                print(f"  {uri}:{line} [{level}] {rule_id} {msg}")
+        else:
+            if check_proc.stdout:
+                sys.stdout.write(check_proc.stdout)
+            if fmt == "json" and check_proc.returncode in (0, 1) and check_proc.stdout.strip():
+                parsed = json.loads(check_proc.stdout)
+                findings_count = sum(
+                    len(res.get("findings") or []) for res in (parsed.get("results") or [])
+                )
+            elif fmt == "markdown":
+                findings_count = count_markdown_findings(check_proc.stdout)
+            else:
+                findings_count = count_text_findings(check_proc.stdout)
+
+        receipt_verified = "skipped"
+        verify_rc = 0
+
+        if verify_flag:
+            verify_body_path = pr_body_file
+            if not verify_body_path:
+                pr_obj = event.get("pull_request")
+                pr_body_text = pr_obj.get("body") if isinstance(pr_obj, dict) else None
+                if isinstance(pr_body_text, str) and pr_body_text.strip():
+                    tmp_body = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "slopvet-pr-body.md"
+                    tmp_body.write_text(pr_body_text, encoding="utf-8")
+                    verify_body_path = str(tmp_body)
+
+            if not verify_body_path:
+                sys.stderr.write(
+                    "slopvet-action: error: verify-receipt is true, but neither pr-body-file "
+                    "nor a non-empty pull_request.body in GITHUB_EVENT_PATH is available.\n"
+                )
+                receipt_verified = "false"
+                verify_rc = 1
+            else:
+                verify_cmd: list[str] = [slopvet_bin, "verify", "--pr-body", verify_body_path]
+                if pubkey:
+                    verify_cmd.extend(["--pubkey", pubkey])
+                print(f"Running: {' '.join(verify_cmd)}")
+                verify_proc = subprocess.run(
+                    verify_cmd,
+                    capture_output=True,
+                    text=True,
+                    shell=False,
+                    check=False,
+                )
+                if verify_proc.stdout:
+                    sys.stdout.write(verify_proc.stdout)
+                if verify_proc.stderr:
+                    sys.stderr.write(verify_proc.stderr)
+                verify_rc = verify_proc.returncode
+                receipt_verified = "true" if verify_rc == 0 else "false"
+
+        write_outputs(
+            {
+                "findings-count": str(findings_count),
+                "sarif-file": sarif_file_out,
+                "receipt-verified": receipt_verified,
+            }
+        )
+
+        if check_proc.returncode != 0:
+            sys.exit(check_proc.returncode)
+        if verify_rc != 0:
+            sys.exit(verify_rc)
+        PY

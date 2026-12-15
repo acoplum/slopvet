@@ -1,0 +1,16 @@
+- id: slopvet-diff
+  name: SlopVet diff check (staged changes)
+  description: Run diff-scoped SlopVet AST, prose, and invisible Unicode checks on staged git changes.
+  entry: slopvet check --staged
+  language: python
+  pass_filenames: false
+  require_serial: true
+  stages: [pre-commit]
+
+- id: slopvet-docs
+  name: SlopVet Markdown prose and Unicode check
+  description: Run SlopVet Markdown-safe synthetic prose and invisible Unicode checks on staged Markdown files.
+  entry: slopvet check
+  language: python
+  types: [markdown]
+  stages: [pre-commit]
