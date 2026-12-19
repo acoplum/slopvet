@@ -31,12 +31,12 @@ from .common import (
     line_range_intersects,
     scan_code_unicode,
 )
+from .go_analyzer import analyze_go_source
 from .python_analyzer import analyze_python_source
 from .ts_js_analyzer import analyze_ts_js_source
 
 _OTHER_TEXT_CODE_EXTENSIONS: frozenset[str] = frozenset(
     {
-        ".go",
         ".rs",
         ".java",
         ".kt",
@@ -374,6 +374,13 @@ def analyze_file_content(
             config=cfg,
             changed_lines=changed_lines,
             modified_targets=modified_targets,
+        )
+    if kind == "go":
+        return analyze_go_source(
+            text,
+            file_path=file_path,
+            config=cfg,
+            changed_lines=changed_lines,
         )
     if kind == "prose":
         return _analyze_prose_document(

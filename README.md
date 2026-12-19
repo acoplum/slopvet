@@ -167,10 +167,10 @@ All code checks are **diff-scoped by default** with `--diff` or `--staged`: Slop
 
 | Rule | Scope | Default | What it catches |
 |---|---|---|---|
-| `SV001` | Python, TS/TSX/JS/JSX tests | `error` | Assertionless tests or tests with only tautological assertions (`assert True`, `assert 1 == 1`, `expect(true).toBe(true)`, `expect(1).toEqual(1)`). |
+| `SV001` | Python, TS/TSX/JS/JSX, Go (`*_test.go`) tests | `error` | Assertionless tests or tests with only tautological assertions (`assert True`, `assert 1 == 1`, `expect(true).toBe(true)`, `expect(1).toEqual(1)`, `assert.True(t, true)`). |
 | `SV002` | Python, TS/TSX/JS/JSX tests | `error` | Tests mocking (`vi.mock`, `jest.mock`, `unittest.mock.patch`, `monkeypatch.setattr`) the production module modified in the same diff, or exceeding the mock ratio with zero behavioral assertions. |
-| `SV003` | Python, TS/TSX/JS/JSX | `error` | Silent exception swallowing (`except: pass`, `except Exception: pass`, `except ...: ...`, empty `catch {}`, `.catch(() => {})`) lacking logging, rethrow, return, or an auditable inline ignore. |
-| `SV004` | Python, TS/TSX/JS/JSX | `error` | New blanket type/lint suppressions: `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error` without explanation, `as any`, bare `# type: ignore` (without `[code]`), bare `# noqa` (without codes), bare `eslint-disable`. |
+| `SV003` | Python, TS/TSX/JS/JSX, Go (`*.go`) | `error` | Silent error/exception swallowing (`except: pass`, `except Exception: pass`, `except ...: ...`, empty `catch {}`, `.catch(() => {})`, Go `_ = fn()`, `_ = err`, and empty `if err != nil {}`) lacking logging, rethrow, return, or an auditable inline ignore. |
+| `SV004` | Python, TS/TSX/JS/JSX, Go (`*.go`) | `error` | New blanket type/lint suppressions: `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error` without explanation, `as any`, bare `# type: ignore` (without `[code]`), bare `# noqa` (without codes), bare `eslint-disable`, and bare or unexplained `//nolint`. |
 | `SV005` | Non-test production files | `error` | Production stubs (`raise NotImplementedError` outside `@abstractmethod`/`Protocol`, `throw new Error("not implemented")`) and debug leftovers (`breakpoint()`, `pdb.set_trace()`, `debugger;`, `console.debug`, `console.log("DEBUG"...)`). |
 | `SV006` | All code, Markdown, `--pr-body` | `error` (Unicode) / `warning` (prose) | Invisible, zero-width, and bidirectional Trojan Source Unicode characters (blocking `error` everywhere) plus synthetic prose scoring (`rules/en.yaml`, `rules/pt.yaml`) on Markdown, docs, and `--pr-body`. |
 
