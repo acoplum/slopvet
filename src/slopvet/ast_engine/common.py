@@ -25,16 +25,21 @@ from ..models import (
     InvisibleCharMatch,
 )
 
-FileKind = Literal["python", "typescript", "tsx", "javascript", "prose", "other"]
+FileKind = Literal["python", "typescript", "tsx", "javascript", "go", "prose", "other"]
 
 PYTHON_EXTENSIONS: frozenset[str] = frozenset({".py", ".pyi"})
 TYPESCRIPT_EXTENSIONS: frozenset[str] = frozenset({".ts", ".mts", ".cts"})
 TSX_EXTENSIONS: frozenset[str] = frozenset({".tsx"})
 JAVASCRIPT_EXTENSIONS: frozenset[str] = frozenset({".js", ".jsx", ".mjs", ".cjs"})
+GO_EXTENSIONS: frozenset[str] = frozenset({".go"})
 PROSE_EXTENSIONS: frozenset[str] = frozenset({".md", ".markdown", ".mdx", ".txt", ".rst"})
 
 ALL_CODE_EXTENSIONS: frozenset[str] = (
-    PYTHON_EXTENSIONS | TYPESCRIPT_EXTENSIONS | TSX_EXTENSIONS | JAVASCRIPT_EXTENSIONS
+    PYTHON_EXTENSIONS
+    | TYPESCRIPT_EXTENSIONS
+    | TSX_EXTENSIONS
+    | JAVASCRIPT_EXTENSIONS
+    | GO_EXTENSIONS
 )
 ALL_SUPPORTED_EXTENSIONS: frozenset[str] = ALL_CODE_EXTENSIONS | PROSE_EXTENSIONS
 
@@ -98,7 +103,7 @@ _EXTERNAL_IO_MODULES: frozenset[str] = frozenset(
 
 
 def classify_file(file_path: str) -> FileKind:
-    """Classify a file path into Python, TypeScript, TSX, JavaScript, prose, or other."""
+    """Classify a file path into Python, TypeScript, TSX, JavaScript, Go, prose, or other."""
     suffix = PurePosixPath(normalize_posix_path(file_path)).suffix.lower()
     if suffix in PYTHON_EXTENSIONS:
         return "python"
@@ -108,6 +113,8 @@ def classify_file(file_path: str) -> FileKind:
         return "tsx"
     if suffix in JAVASCRIPT_EXTENSIONS:
         return "javascript"
+    if suffix in GO_EXTENSIONS:
+        return "go"
     if suffix in PROSE_EXTENSIONS:
         return "prose"
     return "other"

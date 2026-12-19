@@ -32,8 +32,9 @@ _RULE_DESCRIPTORS: dict[str, dict[str, Any]] = {
         "fullDescription": {
             "text": (
                 "Detects newly added or modified test functions that lack real assertions "
-                "(assert, expect, pytest.raises, assertRaises) or only execute trivial "
-                "tautologies such as 'assert True' or 'expect(1).toBe(1)'."
+                "(assert, expect, pytest.raises, assertRaises, t.Error/t.Fatal, "
+                "assert.*/require.*) or only execute trivial tautologies such as 'assert True', "
+                "'expect(1).toBe(1)', or 'assert.True(t, true)'."
             )
         },
         "helpUri": f"{TOOL_INFO_URI}#sv001",
@@ -73,9 +74,10 @@ _RULE_DESCRIPTORS: dict[str, dict[str, Any]] = {
         },
         "fullDescription": {
             "text": (
-                "Detects newly introduced silent exception handlers (Python 'except: pass'/'...' "
-                "or JS/TS empty 'catch {}' / '.catch(() => {})') lacking logging, rethrow, "
-                "structured error return, or an auditable inline ignore with a reason."
+                "Detects newly introduced silent exception handlers (Python 'except: pass'/'...', "
+                "JS/TS empty 'catch {}' / '.catch(() => {})', or Go ignored errors / empty "
+                "'if err != nil {}') lacking logging, rethrow, structured error return, or an "
+                "auditable inline ignore with a reason."
             )
         },
         "helpUri": f"{TOOL_INFO_URI}#sv003",
@@ -95,7 +97,7 @@ _RULE_DESCRIPTORS: dict[str, dict[str, Any]] = {
             "text": (
                 "Detects newly added blanket type/lint suppressions: '@ts-ignore', '@ts-nocheck', "
                 "unexplained '@ts-expect-error', 'as any', bare '# type: ignore', bare '# noqa', "
-                "and bare 'eslint-disable'."
+                "bare 'eslint-disable', and bare or unexplained '//nolint'."
             )
         },
         "helpUri": f"{TOOL_INFO_URI}#sv004",
