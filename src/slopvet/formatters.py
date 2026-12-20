@@ -80,7 +80,7 @@ def format_json(results: Sequence[AnalysisResult], *, fail_above: float) -> str:
 def format_sarif(
     results: Sequence[AnalysisResult],
     *,
-    tool_version: str = "0.1.0",
+    tool_version: str = "0.2.0",
 ) -> str:
     """Render a SARIF 2.1.0 JSON report."""
     report = build_sarif_report(results, tool_version=tool_version)

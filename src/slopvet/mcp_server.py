@@ -36,7 +36,7 @@ INVALID_PARAMS = -32602
 INTERNAL_ERROR = -32603
 
 SERVER_NAME = "slopvet"
-DEFAULT_SERVER_VERSION = "0.1.0"
+DEFAULT_SERVER_VERSION = "0.2.0"
 
 
 class _InvalidParamsError(ValueError):

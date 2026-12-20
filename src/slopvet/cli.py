@@ -26,7 +26,7 @@ from .receipt import (
 from .rules import RuleLoadError, normalize_lang
 from .sanitizer import ProseSanitizer
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 _IGNORED_DIRS: frozenset[str] = frozenset(
     {

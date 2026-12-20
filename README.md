@@ -35,7 +35,7 @@ slopvet verify --receipt receipt.md --base main         # VERIFIED (diff sha256:
 
 </details>
 
-> **Release `v0.1.0`:** All checks run 100% locally and offline with zero API keys and zero LLM calls. Code analysis is diff-scoped by default so legacy code never breaks CI.
+> **Release `v0.2.0`:** All checks run 100% locally and offline with zero API keys and zero LLM calls. Code analysis is diff-scoped by default so legacy code never breaks CI.
 
 ## 30-Second Quickstart
 
@@ -85,17 +85,17 @@ Action outputs: `findings-count`, `sarif-file`, and `receipt-verified` (`true`, 
 
 ```bash
 # Run directly via uvx (zero install required)
-uvx --from git+https://github.com/acoplum/slopvet@v0.1.0 slopvet check --diff main...HEAD
-uvx --from git+https://github.com/acoplum/slopvet@v0.1.0 slopvet check README.md
+uvx --from git+https://github.com/acoplum/slopvet@v0.2.0 slopvet check --diff main...HEAD
+uvx --from git+https://github.com/acoplum/slopvet@v0.2.0 slopvet check README.md
 
 # Or install the pre-built GitHub Release wheel (Python 3.10+)
-pip install https://github.com/acoplum/slopvet/releases/download/v0.1.0/slopvet-0.1.0-py3-none-any.whl
+pip install https://github.com/acoplum/slopvet/releases/download/v0.2.0/slopvet-0.2.0-py3-none-any.whl
 
 # Or install from a local checkout
 python -m pip install -e .
 ```
 
-Common commands once `slopvet` is installed (or prefixed with `uvx --from git+https://github.com/acoplum/slopvet@v0.1.0`):
+Common commands once `slopvet` is installed (or prefixed with `uvx --from git+https://github.com/acoplum/slopvet@v0.2.0`):
 
 ```bash
 # Diff-scoped AST + prose + Unicode checks on your branch
@@ -123,7 +123,7 @@ Add `.pre-commit-config.yaml` to run SlopVet automatically before every local co
 ```yaml
 repos:
   - repo: https://github.com/acoplum/slopvet
-    rev: v0.1.0
+    rev: v0.2.0
     hooks:
       - id: slopvet-diff   # runs `slopvet check --staged` on staged changes
       - id: slopvet-docs   # runs `slopvet check` on staged Markdown files
@@ -131,7 +131,7 @@ repos:
 
 ### 4. MCP Server & Agent Skill (Claude Code, Cursor, Codex, Orca)
 
-Start the zero-dependency `stdio` MCP server with `uvx --from git+https://github.com/acoplum/slopvet@v0.1.0 slopvet mcp` (or `slopvet mcp` when installed). It exposes three tools: `vet_diff`, `vet_prose`, and `stamp_proof`.
+Start the zero-dependency `stdio` MCP server with `uvx --from git+https://github.com/acoplum/slopvet@v0.2.0 slopvet mcp` (or `slopvet mcp` when installed). It exposes three tools: `vet_diff`, `vet_prose`, and `stamp_proof`.
 
 **Claude Code / Cursor (`.mcp.json` or `~/.cursor/mcp.json`):**
 
@@ -142,7 +142,7 @@ Start the zero-dependency `stdio` MCP server with `uvx --from git+https://github
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/acoplum/slopvet@v0.1.0",
+        "git+https://github.com/acoplum/slopvet@v0.2.0",
         "slopvet",
         "mcp"
       ]
@@ -156,7 +156,7 @@ Start the zero-dependency `stdio` MCP server with `uvx --from git+https://github
 ```toml
 [mcp_servers.slopvet]
 command = "uvx"
-args = ["--from", "git+https://github.com/acoplum/slopvet@v0.1.0", "slopvet", "mcp"]
+args = ["--from", "git+https://github.com/acoplum/slopvet@v0.2.0", "slopvet", "mcp"]
 ```
 
 Ready-to-use agent instructions live in [`skills/slopvet/SKILL.md`](skills/slopvet/SKILL.md).
@@ -203,6 +203,7 @@ ignore = ["vendor/**", "**/generated/**"]
 test_paths = [
   "tests/**",
   "**/test_*.py",
+  "**/*_test.go",
   "**/*.test.ts",
   "**/*.spec.ts",
 ]

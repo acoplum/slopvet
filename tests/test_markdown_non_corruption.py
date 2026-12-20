@@ -153,6 +153,6 @@ def test_dogfood_repository_readme_passes_and_keeps_code_fences_intact() -> None
     cleaned = ProseSanitizer(lang="en").clean(readme_text).cleaned_text
     assert "In today's fast-paced digital landscape, this seamless refactor" in cleaned
     assert (
-        "uvx --from git+https://github.com/acoplum/slopvet@v0.1.0 "
+        "uvx --from git+https://github.com/acoplum/slopvet@v0.2.0 "
         "slopvet check --diff main...HEAD" in cleaned
     )
