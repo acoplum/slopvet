@@ -197,7 +197,7 @@ def _finding_to_sarif_result(finding: Finding) -> dict[str, Any]:
 def build_sarif_report(
     results: Sequence[AnalysisResult],
     *,
-    tool_version: str = "0.1.0",
+    tool_version: str = "0.2.0",
 ) -> dict[str, Any]:
     """Build a valid SARIF 2.1.0 log object from one or more ``AnalysisResult`` items."""
     sarif_results: list[dict[str, Any]] = []

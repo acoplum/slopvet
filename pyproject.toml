@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "slopvet"
-version = "0.1.0"
+version = "0.2.0"
 description = "Deterministic (<1s, zero-LLM) CLI, GitHub Action, and MCP server that catches AI-generated PR slop and stamps test-proof receipts"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -1,4 +1,4 @@
-"""Validation tests for ``action.yml``, Skill, SVG, issue templates, and v0.1.0 packaging."""
+"""Validation tests for ``action.yml``, Skill, SVG, issue templates, and v0.2.0 packaging."""
 
 from __future__ import annotations
 
@@ -250,12 +250,12 @@ def test_skill_svg_issue_templates_and_packaging_metadata() -> None:
     for label in ("lang/go", "lang/rust", "prose/i18n", "runners", "false-positives", "editor"):
         assert label in gfi_text
 
-    # 4. pyproject.toml v0.1.0 packaging readiness
+    # 4. pyproject.toml v0.2.0 packaging readiness
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = pyproject["project"]
     assert project["name"] == "slopvet"
-    assert project["version"] == "0.1.0"
-    assert __version__ == "0.1.0"
+    assert project["version"] == "0.2.0"
+    assert __version__ == "0.2.0"
     assert project["license"] == "Apache-2.0"
     assert project["readme"] == "README.md"
     assert project["scripts"]["slopvet"] == "slopvet.cli:main"

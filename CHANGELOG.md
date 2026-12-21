@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
+### Added
+
+- **Diff-scoped Go (`*.go`) AST analyzer (`tree-sitter-go`):** Added `src/slopvet/ast_engine/go_analyzer.py` (`#7`, closes `#1`) with `.go` file classification, routing, and regression tests (`tests/test_ast_go.py`):
+  - **`SV001` (Go tests):** Detects assertionless and tautological `Test*` functions taking `*testing.T` in `*_test.go` files while allowing `TestMain`, benchmarks, examples, fuzzers, table-driven `t.Run` tests, `testify` `assert`/`require`, and `t.Helper()` helpers.
+  - **`SV003` (Silent Go error swallowing):** Detects empty `if err != nil {}` blocks and production blank-identifier error discards (`_ = fn()`, `_, _ = fn()`, `_ = err`) while respecting auditable inline ignores (`// slopvet: ignore SV003 -- <reason>`) and avoiding false positives on `defer`, type assertions, map/channel `ok` reads, and interface assertions.
+  - **`SV004` (Go lint suppressions):** Detects newly introduced bare or unexplained `//nolint` directives while allowing scoped directives with an explanation (for example `//nolint:errcheck // reason`).
+  - **`SV006` & generated Go files:** Keeps Trojan Source and invisible Unicode scanning enabled across all `.go` files (including `// Code generated ... DO NOT EDIT.` files) while skipping `SV001`, `SV003`, and `SV004` on generated Go files.
+- **Default Go configuration globs & SARIF metadata:** Added `**/*_test.go` to default `test_paths`, `vendor/**` to default `ignore` globs, and updated `SV001`, `SV003`, and `SV004` SARIF rule descriptions and documentation for Go.
+
 ## [0.1.0]
 
 ### Added
@@ -23,5 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Pure-stdlib `stdio` MCP server (`slopvet mcp`):** Zero-extra-dependency Model Context Protocol server over `stdio` exposing `vet_diff`, `vet_prose`, and `stamp_proof` tools for Claude Code, Cursor, Codex, and Orca.
 - **Agent skill and project docs:** Bundled coding-agent instructions at [skills/slopvet/SKILL.md](skills/slopvet/SKILL.md), before/after SVG visual (`docs/before-after.svg`), starter tasks at [docs/GOOD_FIRST_ISSUES.md](docs/GOOD_FIRST_ISSUES.md), and Apache-2.0 + DCO governance (`LICENSE`, `NOTICE`, `CONTRIBUTING.md`, `SECURITY.md`).
 
-[Unreleased]: https://github.com/acoplum/slopvet/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/acoplum/slopvet/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/acoplum/slopvet/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/acoplum/slopvet/releases/tag/v0.1.0

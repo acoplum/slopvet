@@ -13,9 +13,9 @@ Use SlopVet before committing or opening a pull request to eliminate repetitive 
 
 ## Available MCP Tools (`slopvet mcp`)
 
-Configure SlopVet as a `stdio` MCP server (`uvx --from git+https://github.com/acoplum/slopvet@v0.1.0 slopvet mcp` or installed `slopvet mcp`) in Claude Code, Codex, Cursor, Antigravity, or Orca. It exposes three tools:
+Configure SlopVet as a `stdio` MCP server (`uvx --from git+https://github.com/acoplum/slopvet@v0.2.0 slopvet mcp` or installed `slopvet mcp`) in Claude Code, Codex, Cursor, Antigravity, or Orca. It exposes three tools:
 
-1. **`vet_diff`** — Diff-scoped AST (Python, TS/TSX/JS/JSX), prose, and hidden/bidirectional Unicode check (`SV001`–`SV006`).
+1. **`vet_diff`** — Diff-scoped AST (Python, TS/TSX/JS/JSX, Go), prose, and hidden/bidirectional Unicode check (`SV001`–`SV006`).
    - Parameters: `repo_path` (optional), `diff_ref` (e.g. `"main...HEAD"`), `staged` (`bool`, mutually exclusive with `diff_ref`), `lang` (`"en"` | `"pt"`), `fail_above` (`0`–`100`), `config` (optional `.slopvet.toml` path).
    - CLI equivalent: `slopvet check --diff main...HEAD` or `slopvet check --staged`.
 
@@ -37,12 +37,12 @@ Run `vet_diff` against your branch diff (`diff_ref: "main...HEAD"`) or staged ch
   - **`SV001`**: Replace assertionless or tautological tests (`assert True`, `expect(1).toBe(1)`) with real behavioral assertions.
   - **`SV002`**: Stop mocking the exact module modified in the diff; test real behavior instead of mock echoes.
   - **`SV003`**: Handle caught exceptions explicitly (log, rethrow, or return a structured error).
-  - **`SV004`**: Fix the underlying type/lint issue instead of adding `@ts-ignore`, `as any`, bare `# type: ignore`, bare `# noqa`, or bare `eslint-disable`.
+  - **`SV004`**: Fix the underlying type/lint issue instead of adding `@ts-ignore`, `as any`, bare `# type: ignore`, bare `# noqa`, bare `eslint-disable`, or bare/unexplained `//nolint`.
   - **`SV005`**: Remove `NotImplementedError` stubs and debug leftovers (`breakpoint()`, `debugger;`, `console.debug`) from production files.
   - **`SV006`**: Remove hidden/bidirectional Unicode control characters immediately.
 - Only suppress a genuine edge case using an auditable inline ignore with a concrete reason after `--`:
   - Python: `# slopvet: ignore SV003 -- idempotent cleanup when temp file already removed`
-  - JS/TS: `// slopvet: ignore SV003 -- socket already closed during shutdown`
+  - JS/TS/Go: `// slopvet: ignore SV003 -- socket already closed during shutdown`
   - Markdown: `<!-- slopvet: ignore SV006 -- literal quote from bug report -->`
 
 ### Step 2: Vet PR Description and Docs (`vet_prose`)
