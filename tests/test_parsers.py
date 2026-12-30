@@ -114,6 +114,43 @@ def test_parse_go_test_json_subtests_and_repeated_count() -> None:
     assert res.skipped == 1
 
 
+def test_parse_go_test_json_with_benchmarks_does_not_discard_suite() -> None:
+    pkg = "example.com/math"
+    out = _ndjson(
+        {"Action": "start", "Package": pkg},
+        {"Action": "run", "Package": pkg, "Test": "TestAdd"},
+        {"Action": "pass", "Package": pkg, "Test": "TestAdd", "Elapsed": 0.0},
+        {"Action": "run", "Package": pkg, "Test": "TestSub"},
+        {"Action": "skip", "Package": pkg, "Test": "TestSub", "Elapsed": 0.0},
+        # `go test -json -bench=.` emits run/output for Benchmark* without terminal pass
+        {"Action": "run", "Package": pkg, "Test": "BenchmarkAdd"},
+        {
+            "Action": "output",
+            "Package": pkg,
+            "Test": "BenchmarkAdd",
+            "Output": "BenchmarkAdd-8   \t100000000\t10.2 ns/op\n",
+        },
+        {"Action": "run", "Package": pkg, "Test": "BenchmarkAdd/small"},
+        {
+            "Action": "output",
+            "Package": pkg,
+            "Test": "BenchmarkAdd/small",
+            "Output": "BenchmarkAdd/small-8   \t200000000\t5.1 ns/op\n",
+        },
+        {"Action": "pass", "Package": pkg, "Elapsed": 1.23},
+    )
+    res = parse_go_test_json_output(out)
+    assert res is not None
+    assert res.to_dict() == {
+        "status": "parsed",
+        "method": "go-test-json",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 1,
+    }
+    assert parse_test_output(out) == res
+
+
 def test_parse_go_test_json_ignores_stderr_noise_and_unrelated_json() -> None:
     out = (
         "go: downloading golang.org/x/sys v0.20.0\n"
@@ -145,11 +182,25 @@ def test_parse_go_test_json_ignores_stderr_noise_and_unrelated_json() -> None:
         # Truncated JSON line
         '{"Action":"run","Package":"example.com/a","Test":"TestOne"}\n'
         '{"Action":"pass","Package":"example.com/a","Test":"TestOne"\n',
+        # Truncated stream: test finished, but no terminal package event emitted
+        _ndjson(
+            {"Action": "run", "Package": "example.com/a", "Test": "TestOne"},
+            {"Action": "pass", "Package": "example.com/a", "Test": "TestOne", "Elapsed": 0.01},
+        ),
+        # Truncated multi-package stream: pkg a finished, pkg b cut off before package event
+        _ndjson(
+            {"Action": "run", "Package": "example.com/a", "Test": "TestOne"},
+            {"Action": "pass", "Package": "example.com/a", "Test": "TestOne"},
+            {"Action": "pass", "Package": "example.com/a"},
+            {"Action": "run", "Package": "example.com/b", "Test": "TestTwo"},
+            {"Action": "pass", "Package": "example.com/b", "Test": "TestTwo"},
+        ),
         # Truncated stream: test started with run but never finished
         _ndjson(
             {"Action": "run", "Package": "example.com/a", "Test": "TestOne"},
             {"Action": "pass", "Package": "example.com/a", "Test": "TestOne"},
             {"Action": "run", "Package": "example.com/a", "Test": "TestHung"},
+            {"Action": "pass", "Package": "example.com/a"},
         ),
         # Truncated stream: second package started but never finished
         _ndjson(
@@ -162,18 +213,27 @@ def test_parse_go_test_json_ignores_stderr_noise_and_unrelated_json() -> None:
         # Build failure (Go 1.24 build-fail)
         _ndjson(
             {"Action": "pass", "Package": "example.com/a", "Test": "TestOne"},
+            {"Action": "pass", "Package": "example.com/a"},
             {"Action": "build-fail", "ImportPath": "example.com/b"},
         ),
         # FailedBuild field on package fail
         _ndjson(
             {"Action": "pass", "Package": "example.com/a", "Test": "TestOne"},
+            {"Action": "pass", "Package": "example.com/a"},
             {"Action": "fail", "Package": "example.com/b", "FailedBuild": "example.com/b"},
         ),
         # Package failed (e.g. panic or TestMain os.Exit(1)) without any test-level failure
         _ndjson(
             {"Action": "run", "Package": "example.com/a", "Test": "TestOne"},
             {"Action": "pass", "Package": "example.com/a", "Test": "TestOne"},
+            {"Action": "pass", "Package": "example.com/a"},
             {"Action": "fail", "Package": "example.com/b", "Elapsed": 0.01},
+        ),
+        # Benchmarks only (zero tests)
+        _ndjson(
+            {"Action": "start", "Package": "example.com/a"},
+            {"Action": "run", "Package": "example.com/a", "Test": "BenchmarkAdd"},
+            {"Action": "pass", "Package": "example.com/a", "Elapsed": 1.0},
         ),
         # Arbitrary JSON missing Package or invalid field types
         _ndjson({"Action": "pass", "Test": "TestFake"}),
@@ -197,7 +257,7 @@ def test_parse_go_test_json_unparsed_on_malformed_or_ambiguous(bad_output: str) 
 # ---- cargo test ----
 
 
-def test_parse_cargo_test_single_binary_passing_and_ansi() -> None:
+def test_parse_cargo_test_single_binary_passing_filtered_and_ansi() -> None:
     summary = (
         "test result: \x1b[32mok\x1b[0m. "
         "3 passed; 0 failed; 1 ignored; 0 measured; 2 filtered out; finished in 0.00s"
@@ -256,6 +316,9 @@ test src/lib.rs - add (line 4) ... ok
 test src/lib.rs - sub (line 12) ... ignored
 
 test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.14s
+error: test failed, to rerun pass `--lib`
+error: 1 target failed:
+    `--lib`
 """
     res = parse_cargo_test_output(out)
     assert res is not None
@@ -270,7 +333,10 @@ test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; fini
 
 
 def test_parse_cargo_test_legacy_format_without_finished_duration_and_zero_tests() -> None:
-    legacy = "test result: ok. 4 passed; 0 failed; 0 ignored; 1 measured; 0 filtered out\n"
+    legacy = (
+        "running 5 tests\n"
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 1 measured; 0 filtered out\n"
+    )
     res = parse_cargo_test_output(legacy)
     assert res is not None
     assert res.passed == 4 and res.failed == 0 and res.skipped == 0
@@ -288,6 +354,73 @@ def test_parse_cargo_test_legacy_format_without_finished_duration_and_zero_tests
 @pytest.mark.parametrize(
     "bad_output",
     [
+        # Stray `test result:` line in arbitrary log without `running N tests` header
+        "test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n",
+        # Spoofed `println!("test result: ...")` inside failing test stdout (mismatched count)
+        (
+            "running 1 test\n"
+            "test spoof ... FAILED\n\n"
+            "failures:\n\n"
+            "---- spoof stdout ----\n"
+            "test result: ok. 500 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n"
+            "thread 'spoof' panicked at src/lib.rs:5:1:\nboom\n\n"
+            "failures:\n    spoof\n\n"
+            "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; "
+            "4 filtered out; finished in 0.00s\n"
+            "error: test failed, to rerun pass `-p a --lib`\n"
+        ),
+        # Spoofed `println!("test result: ...")` matching N=1 followed by real test result
+        (
+            "running 1 test\n"
+            "test spoof ... FAILED\n"
+            "---- spoof stdout ----\n"
+            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n"
+            "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; "
+            "0 filtered out; finished in 0.00s\n"
+        ),
+        # Aborted crate `d` BEFORE passing crate `a` under `--no-fail-fast`
+        (
+            "running 1 test\n"
+            "running 4 tests\n"
+            "test result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; "
+            "0 filtered out; finished in 0.00s\n"
+            "error: test failed, to rerun pass `-p d --lib`\n"
+            "Caused by:\n"
+            "  process didn't exit successfully: `target/debug/deps/d-abc` (signal: 6, SIGABRT)\n"
+            "error: 1 target failed:\n    `-p d --lib`\n"
+        ),
+        # Passing crate `a` BEFORE aborted crate `d` under `--no-fail-fast`
+        (
+            "running 2 tests\n"
+            "test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; "
+            "0 filtered out; finished in 0.00s\n"
+            "running 1 test\n"
+            "error: test failed, to rerun pass `-p d --lib`\n"
+            "Caused by:\n"
+            "  process didn't exit successfully: `target/debug/deps/d-abc` (signal: 6, SIGABRT)\n"
+            "error: 1 target failed:\n    `-p d --lib`\n"
+        ),
+        # `harness = false` target exiting 1 alongside passing unit/doc tests
+        (
+            "running 2 tests\n"
+            "test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; "
+            "0 filtered out; finished in 0.00s\n"
+            "running 0 tests\n"
+            "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; "
+            "0 filtered out; finished in 0.00s\n"
+            "error: test failed, to rerun pass `-p a --test custom_harness`\n"
+            "Caused by:\n"
+            "  process didn't exit successfully: `target/debug/deps/custom_harness` "
+            "(exit status: 1)\n"
+            "error: 1 target failed:\n    `-p a --test custom_harness`\n"
+        ),
+        # `harness = false` error marker without `Caused by` line and zero libtest failures
+        (
+            "running 0 tests\n"
+            "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; "
+            "0 filtered out; finished in 0.00s\n"
+            "error: test failed, to rerun pass `--test custom_harness`\n"
+        ),
         # Compilation error with no test results
         "error[E0425]: cannot find value `x`\nerror: could not compile `demo` (lib test)\n",
         # Partial workspace failure where second crate failed to compile
@@ -306,14 +439,16 @@ def test_parse_cargo_test_legacy_format_without_finished_duration_and_zero_tests
             "test x ... ok\n"
         ),
         # Malformed summary line
-        "test result: ok. 3 passed; 0 failed\n",
+        "running 3 tests\ntest result: ok. 3 passed; 0 failed\n",
         # Contradictory ok with nonzero failed
         (
+            "running 4 tests\n"
             "test result: ok. 3 passed; 1 failed; 0 ignored; 0 measured; "
             "0 filtered out; finished in 0.00s\n"
         ),
         # Contradictory FAILED with zero failed
         (
+            "running 3 tests\n"
             "test result: FAILED. 3 passed; 0 failed; 0 ignored; 0 measured; "
             "0 filtered out; finished in 0.00s\n"
         ),
@@ -360,7 +495,7 @@ Ran 2 tests across 1 file. [14.00ms]
     assert parse_test_output(out) == res
 
 
-def test_parse_bun_test_multi_file_fail_skip_todo_errors_and_ansi() -> None:
+def test_parse_bun_test_multi_file_fail_skip_todo_error_no_double_count_and_ansi() -> None:
     out = """
 bun test v1.2.4 (fd9a5ea6)
 
@@ -370,24 +505,21 @@ tests/math.test.ts:
 (skip) math > pending feature
 (todo) math > future feature
 
-tests/str.test.ts:
-(pass) str > trims [0.05ms]
-
-\x1b[32m 2 pass\x1b[0m
+\x1b[32m 1 pass\x1b[0m
 \x1b[33m 1 skip\x1b[0m
 \x1b[35m 1 todo\x1b[0m
 \x1b[31m 1 fail\x1b[0m
-\x1b[31m 2 errors\x1b[0m
+\x1b[31m 1 error\x1b[0m
 \x1b[2m 1 snapshot, 3 expect() calls\x1b[0m
-Ran 5 tests across 2 files. \x1b[2m[28.00ms]\x1b[0m
+Ran 4 tests across 2 files. \x1b[2m[28.00ms]\x1b[0m
 """
     res = parse_bun_test_output(out)
     assert res is not None
     assert res.to_dict() == {
         "status": "parsed",
         "method": "bun-test",
-        "passed": 2,
-        "failed": 3,
+        "passed": 1,
+        "failed": 1,
         "skipped": 2,
     }
     assert parse_test_output(out) == res
@@ -442,6 +574,37 @@ Ran 3 tests across 1 file. [1.25s]
         " 2 pass\n 1 pass\n 0 fail\nRan 3 tests across 1 file. [10.00ms]\n",
         # Invalid duration bracket
         " 2 pass\n 0 fail\nRan 2 tests across 1 file. [not-a-duration]\n",
+        # Ambiguous error outside tests (module load error with 0 fail)
+        " 0 pass\n 0 fail\n 1 error\nRan 0 tests across 1 file. [8.00ms]\n",
+        # Ambiguous error outside tests alongside passing tests
+        " 2 pass\n 0 fail\n 1 error\nRan 2 tests across 2 files. [12.00ms]\n",
+        # Ambiguous errors count exceeding fail count
+        " 1 pass\n 1 fail\n 2 errors\nRan 2 tests across 1 file. [12.00ms]\n",
+        # Spoofed earlier footer followed by real --bail termination (must never fall back)
+        (
+            " 9 pass\n"
+            " 0 fail\n"
+            "Ran 9 tests across 1 file. [5.00ms]\n\n"
+            "Bailed out after 1 failure\n"
+            " 0 pass\n"
+            " 1 fail\n"
+            "Ran 1 test across 1 file. [8.00ms]\n"
+        ),
+        # Spoofed earlier footer followed by --bail without a second Ran line
+        (
+            " 9 pass\n"
+            " 0 fail\n"
+            "Ran 9 tests across 1 file. [5.00ms]\n\n"
+            "Bailed out after 1 failure\n"
+        ),
+        # Valid earlier footer followed by corrupted/invalid final Ran block (must not fall back)
+        (
+            " 9 pass\n"
+            " 0 fail\n"
+            "Ran 9 tests across 1 file. [5.00ms]\n\n"
+            " 1 fail\n"
+            "Ran 1 test across 1 file. [8.00ms]\n"
+        ),
     ],
 )
 def test_parse_bun_test_unparsed_on_malformed_or_ambiguous(bad_output: str) -> None:
@@ -455,7 +618,7 @@ def test_parse_bun_test_unparsed_on_malformed_or_ambiguous(bad_output: str) -> N
     }
 
 
-# ---- Priority, no cross-runner collisions, and stamp integration ----
+# ---- Priority, cross-runner collision / ambiguity, and stamp integration ----
 
 
 def test_existing_runners_unaffected_and_junit_takes_priority(tmp_path: Path) -> None:
@@ -463,6 +626,7 @@ def test_existing_runners_unaffected_and_junit_takes_priority(tmp_path: Path) ->
     junit.write_text('<testsuite name="ci" tests="9" failures="1" skipped="2" />', encoding="utf-8")
 
     cargo_out = (
+        "running 1 test\n"
         "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; "
         "0 filtered out; finished in 0.00s\n"
     )
@@ -478,6 +642,49 @@ def test_existing_runners_unaffected_and_junit_takes_priority(tmp_path: Path) ->
     assert parse_test_output("5 passed in 0.10s\n").method == "pytest"
     assert parse_test_output(" Tests  4 passed (4)\n").method == "vitest"
     assert parse_test_output("Tests:  4 passed, 4 total\n").method == "jest"
+
+
+@pytest.mark.parametrize(
+    "ambiguous_output",
+    [
+        # Bun test printing a pytest-like line via console.log while another test fails
+        (
+            "bun test v1.2.4\n\n"
+            "5 passed in 0.1s\n"
+            "(pass) logs fake pytest line [0.10ms]\n"
+            "(fail) real failure [0.20ms]\n\n"
+            " 1 pass\n"
+            " 1 fail\n"
+            "Ran 2 tests across 1 file. [12.00ms]\n"
+        ),
+        # Mixed Go JSON + Bun footer in one combined output
+        (
+            _ndjson(
+                {"Action": "run", "Package": "example.com/a", "Test": "TestOk"},
+                {"Action": "pass", "Package": "example.com/a", "Test": "TestOk", "Elapsed": 0.01},
+                {"Action": "pass", "Package": "example.com/a", "Elapsed": 0.02},
+            )
+            + "\n 2 pass\n 0 fail\nRan 2 tests across 1 file. [10.00ms]\n"
+        ),
+        # Mixed Cargo + pytest summaries in one combined output
+        (
+            "running 2 tests\n"
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; "
+            "0 filtered out; finished in 0.00s\n"
+            "3 passed in 0.10s\n"
+        ),
+    ],
+)
+def test_multi_runner_or_colliding_output_degrades_honestly_to_unparsed(
+    ambiguous_output: str,
+) -> None:
+    assert parse_test_output(ambiguous_output).to_dict() == {
+        "status": "unparsed",
+        "method": "none",
+        "passed": None,
+        "failed": None,
+        "skipped": None,
+    }
 
 
 @pytest.mark.parametrize(

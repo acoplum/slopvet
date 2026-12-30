@@ -64,8 +64,11 @@ _GO_TEST_ACTIONS: frozenset[str] = frozenset(
     }
 )
 
-_CARGO_RUNNING_LINE_RE = re.compile(r"^\s*running\s+\d+\s+tests?\s*$")
+_CARGO_RUNNING_LINE_RE = re.compile(r"^\s*running\s+(?P<count>\d+)\s+tests?\s*$")
 _CARGO_COMPILE_ERROR_RE = re.compile(r"^\s*error:\s+could not compile\b")
+_CARGO_ABORT_ERROR_RE = re.compile(r"^\s*(?:error:\s+)?process didn't exit successfully:")
+_CARGO_TEST_FAILED_RE = re.compile(r"^\s*error:\s+test failed\b")
+_CARGO_TARGETS_FAILED_RE = re.compile(r"^\s*error:\s+(?P<count>\d+)\s+targets?\s+failed\b")
 _CARGO_RESULT_PREFIX_RE = re.compile(r"^\s*test result:\s*")
 _CARGO_RESULT_LINE_RE = re.compile(
     r"^\s*test result:\s+(?P<status>ok|FAILED)\.\s+"
@@ -77,6 +80,7 @@ _CARGO_RESULT_LINE_RE = re.compile(
     r"(?:;\s+finished in\s+\d+(?:\.\d+)?s)?\s*$"
 )
 
+_BUN_BAILED_OUT_RE = re.compile(r"^\s*Bailed out after\s+\d+\s+failures?\b")
 _BUN_RAN_LINE_RE = re.compile(
     r"^\s*Ran\s+(?P<total>\d+)\s+tests?\s+across\s+(?P<files>\d+)\s+files?\."
     r"(?:\s+\[(?:\d+(?:\.\d+)?(?:ns|us|\u00b5s|\u03bcs|ms|s)|\d+m\s+\d+(?:\.\d+)?s)\])?\s*$"
@@ -349,13 +353,23 @@ def parse_jest_output(output: str) -> TestSummary | None:
     return None
 
 
+def _is_go_benchmark_name(test_name: str) -> bool:
+    """Return True when ``test_name`` is a Go ``Benchmark*`` (or sub-benchmark) name."""
+    top = test_name.split("/", 1)[0]
+    if not top.startswith("Benchmark"):
+        return False
+    return len(top) == len("Benchmark") or not top[len("Benchmark")].islower()
+
+
 def parse_go_test_json_output(output: str) -> TestSummary | None:
     """Parse ``go test -json`` NDJSON events into ``TestSummary``.
 
     Counts terminal test-level events (non-empty ``"Test"`` with ``"Action"`` in
     ``{"pass", "fail", "skip"}``) without double-counting package-level summary
-    events that omit ``"Test"``. Degrades honestly to ``None`` on truncated JSON,
-    build failures, unfinished test runs, or streams with zero test-level events.
+    events that omit ``"Test"``. Parent tests and ``t.Run`` subtests are each
+    counted as individual test events. Degrades honestly to ``None`` on
+    truncated JSON, build failures, unfinished non-benchmark test runs, missing
+    terminal package events, or streams with zero test-level events.
     """
     clean = strip_ansi(output)
     passed = 0
@@ -363,6 +377,8 @@ def parse_go_test_json_output(output: str) -> TestSummary | None:
     skipped = 0
     running_tests: dict[tuple[str, str], int] = {}
     started_packages: dict[str, int] = {}
+    completed_packages: set[str] = set()
+    packages_with_tests: set[str] = set()
     failed_packages: set[str] = set()
     packages_with_test_failures: set[str] = set()
 
@@ -420,6 +436,7 @@ def parse_go_test_json_output(output: str) -> TestSummary | None:
             if action == "start":
                 started_packages[pkg] = started_packages.get(pkg, 0) + 1
             elif action in ("pass", "fail", "skip"):
+                completed_packages.add(pkg)
                 if started_packages.get(pkg, 0) > 0:
                     started_packages[pkg] -= 1
                 if action == "fail":
@@ -427,23 +444,33 @@ def parse_go_test_json_output(output: str) -> TestSummary | None:
             continue
 
         key = (pkg, test_name)
+        is_bench = _is_go_benchmark_name(test_name)
         if action == "run":
-            running_tests[key] = running_tests.get(key, 0) + 1
+            # Go benchmarks under `go test -json -bench=.` emit `run`/`output` without
+            # terminal `pass` events, so only track non-benchmark runs for truncation.
+            if not is_bench:
+                packages_with_tests.add(pkg)
+                running_tests[key] = running_tests.get(key, 0) + 1
         elif action == "pass":
+            packages_with_tests.add(pkg)
             passed += 1
             if running_tests.get(key, 0) > 0:
                 running_tests[key] -= 1
         elif action == "fail":
+            packages_with_tests.add(pkg)
             failed += 1
             packages_with_test_failures.add(pkg)
             if running_tests.get(key, 0) > 0:
                 running_tests[key] -= 1
         elif action == "skip":
+            packages_with_tests.add(pkg)
             skipped += 1
             if running_tests.get(key, 0) > 0:
                 running_tests[key] -= 1
 
     if passed == 0 and failed == 0 and skipped == 0:
+        return None
+    if not completed_packages or not packages_with_tests.issubset(completed_packages):
         return None
     if any(count > 0 for count in running_tests.values()):
         return None
@@ -462,22 +489,42 @@ def parse_go_test_json_output(output: str) -> TestSummary | None:
 
 
 def parse_cargo_test_output(output: str) -> TestSummary | None:
-    """Parse ``cargo test`` summary lines, summing across all test binaries and doc-tests."""
+    """Parse ``cargo test`` summary lines strictly paired 1-to-1 with ``running N tests``."""
     clean = strip_ansi(output)
     passed = 0
     failed = 0
     skipped = 0
     matched_any = False
-    pending_run = False
+    pending_expected: int | None = None
+    failed_runs = 0
+    saw_test_failed_marker = False
+    reported_failed_targets: int | None = None
 
     for line in clean.splitlines():
-        if _CARGO_COMPILE_ERROR_RE.match(line):
+        if _CARGO_COMPILE_ERROR_RE.match(line) or _CARGO_ABORT_ERROR_RE.match(line):
             return None
-        if _CARGO_RUNNING_LINE_RE.match(line):
-            pending_run = True
+
+        if _CARGO_TEST_FAILED_RE.match(line):
+            saw_test_failed_marker = True
+            continue
+
+        targets_match = _CARGO_TARGETS_FAILED_RE.match(line)
+        if targets_match is not None:
+            reported_failed_targets = int(targets_match.group("count"))
+            continue
+
+        run_match = _CARGO_RUNNING_LINE_RE.match(line)
+        if run_match is not None:
+            # A new `running N tests` before the previous binary printed `test result:`
+            # means the previous binary aborted or crashed (e.g. under `--no-fail-fast`).
+            if pending_expected is not None:
+                return None
+            pending_expected = int(run_match.group("count"))
             continue
 
         if _CARGO_RESULT_PREFIX_RE.match(line):
+            if pending_expected is None:
+                return None
             match = _CARGO_RESULT_LINE_RE.match(line)
             if match is None:
                 return None
@@ -486,17 +533,29 @@ def parse_cargo_test_output(output: str) -> TestSummary | None:
             run_passed = int(match.group("passed"))
             run_failed = int(match.group("failed"))
             run_ignored = int(match.group("ignored"))
+            run_measured = int(match.group("measured"))
 
             if (status == "ok" and run_failed > 0) or (status == "FAILED" and run_failed == 0):
+                return None
+
+            # In libtest, `running N tests` equals passed + failed + ignored + measured
+            # (filtered-out tests are excluded from N). Mismatches catch spoofed stdout lines.
+            if run_passed + run_failed + run_ignored + run_measured != pending_expected:
                 return None
 
             passed += run_passed
             failed += run_failed
             skipped += run_ignored
+            if status == "FAILED":
+                failed_runs += 1
             matched_any = True
-            pending_run = False
+            pending_expected = None
 
-    if not matched_any or pending_run:
+    if not matched_any or pending_expected is not None:
+        return None
+    if saw_test_failed_marker and failed == 0:
+        return None
+    if reported_failed_targets is not None and reported_failed_targets != failed_runs:
         return None
 
     return TestSummary(
@@ -514,63 +573,80 @@ def _is_bun_meta_line(line: str) -> bool:
 
 
 def parse_bun_test_output(output: str) -> TestSummary | None:
-    """Parse ``bun test`` footer counts anchored by ``Ran N tests across M files.``."""
+    """Parse the final ``bun test`` footer anchored by ``Ran N tests across M files.``."""
     clean = strip_ansi(output)
     lines = clean.splitlines()
 
+    if any(_BUN_BAILED_OUT_RE.match(line) is not None for line in lines):
+        return None
+
+    # Evaluate only the final `Ran N tests across M files.` block so an invalid or
+    # aborted tail never falls back to an earlier spoofed/printed footer.
+    last_ran_idx: int | None = None
+    last_ran_match: re.Match[str] | None = None
     for idx in range(len(lines) - 1, -1, -1):
-        ran_match = _BUN_RAN_LINE_RE.match(lines[idx])
-        if ran_match is None:
-            continue
-
-        ran_total = int(ran_match.group("total"))
-        counts: dict[str, int] = {}
-        valid = True
-
-        for j in range(idx - 1, -1, -1):
-            line = lines[j]
-            if not line.strip():
-                break
-
-            count_match = _BUN_COUNT_LINE_RE.match(line)
-            if count_match is not None:
-                raw_kind = count_match.group("kind")
-                kind = "error" if raw_kind == "errors" else raw_kind
-                if kind in counts:
-                    valid = False
-                    break
-                counts[kind] = int(count_match.group("count"))
-                continue
-
-            if _is_bun_meta_line(line):
-                continue
-
+        match = _BUN_RAN_LINE_RE.match(lines[idx])
+        if match is not None:
+            last_ran_idx = idx
+            last_ran_match = match
             break
 
-        if not valid or "pass" not in counts or "fail" not in counts:
+    if last_ran_idx is None or last_ran_match is None:
+        return None
+
+    ran_total = int(last_ran_match.group("total"))
+    counts: dict[str, int] = {}
+
+    for j in range(last_ran_idx - 1, -1, -1):
+        line = lines[j]
+        if not line.strip():
+            break
+
+        count_match = _BUN_COUNT_LINE_RE.match(line)
+        if count_match is not None:
+            raw_kind = count_match.group("kind")
+            kind = "error" if raw_kind == "errors" else raw_kind
+            if kind in counts:
+                return None
+            counts[kind] = int(count_match.group("count"))
             continue
 
-        raw_passed = counts["pass"]
-        raw_failed = counts["fail"]
-        raw_skipped = counts.get("skip", 0)
-        raw_todo = counts.get("todo", 0)
-        raw_errors = counts.get("error", 0)
-        raw_filtered = counts.get("filtered out", 0)
+        if _is_bun_meta_line(line):
+            continue
 
+        break
+
+    if "pass" not in counts or "fail" not in counts:
+        return None
+
+    raw_passed = counts["pass"]
+    raw_failed = counts["fail"]
+    raw_skipped = counts.get("skip", 0)
+    raw_todo = counts.get("todo", 0)
+    raw_errors = counts.get("error", 0)
+    raw_filtered = counts.get("filtered out", 0)
+
+    counted_tests = raw_passed + raw_failed + raw_skipped + raw_todo
+    if raw_errors > 0:
+        # In Bun, test-level runtime errors are already included in `fail` when
+        # `pass + skip + todo + fail == Ran` and `errors <= fail`; never double-count
+        # them. Outside-test/load errors (`fail == 0` or `errors > fail` or mismatched
+        # `Ran`) have an unknown failed test count, so degrade honestly to unparsed.
+        if raw_failed == 0 or raw_errors > raw_failed or counted_tests != ran_total:
+            return None
+    else:
         min_total = raw_passed + raw_failed
-        max_total = min_total + raw_skipped + raw_todo + raw_filtered
+        max_total = counted_tests + raw_filtered
         if not (min_total <= ran_total <= max_total):
-            continue
+            return None
 
-        return TestSummary(
-            status="parsed",
-            method="bun-test",
-            passed=raw_passed,
-            failed=raw_failed + raw_errors,
-            skipped=raw_skipped + raw_todo,
-        )
-
-    return None
+    return TestSummary(
+        status="parsed",
+        method="bun-test",
+        passed=raw_passed,
+        failed=raw_failed,
+        skipped=raw_skipped + raw_todo,
+    )
 
 
 def parse_test_output(
@@ -578,15 +654,19 @@ def parse_test_output(
     *,
     junit_path: Path | None = None,
 ) -> TestSummary:
-    """Parse test results in priority order with honest degradation to ``unparsed``.
+    """Parse test results with explicit JUnit XML priority and multi-runner ambiguity checks.
 
-    Priority: JUnit XML -> pytest -> vitest -> jest -> go test -json -> cargo test -> bun test.
+    When ``junit_path`` yields a valid JUnit XML summary, it is authoritative.
+    Otherwise all stdout/stderr parsers (pytest, vitest, jest, go test -json,
+    cargo test, bun test) are evaluated; if zero or more than one distinct runner
+    matches (ambiguous or mixed-runner output), degrade honestly to ``unparsed``.
     """
     if junit_path is not None:
         junit_res = parse_junit_file(junit_path)
         if junit_res is not None:
             return junit_res
 
+    matches: list[TestSummary] = []
     for parser in (
         parse_pytest_output,
         parse_vitest_output,
@@ -597,6 +677,9 @@ def parse_test_output(
     ):
         parsed = parser(combined_output)
         if parsed is not None:
-            return parsed
+            matches.append(parsed)
+
+    if len(matches) == 1:
+        return matches[0]
 
     return TestSummary.unparsed()
