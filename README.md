@@ -176,7 +176,7 @@ All code checks are **diff-scoped by default** with `--diff` or `--staged`: Slop
 
 ## Deterministic Proof Receipts & Trust Model
 
-`slopvet stamp` executes your real test command (`shell=False`), hashes the canonical `git diff`, parses test counts from **JUnit XML (`--junit`)**, **`pytest`**, **`vitest`**, or **`jest`**, and emits a collapsible Markdown receipt embedding signed JSON inside `<!-- slopvet:receipt:v1 ... -->`.
+`slopvet stamp` executes your real test command (`shell=False`), hashes the canonical `git diff`, parses test counts from **JUnit XML (`--junit`)**, **`pytest`**, **`vitest`**, **`jest`**, **`go test -json`**, **`cargo test`**, or **`bun test`**, and emits a collapsible Markdown receipt embedding signed JSON inside `<!-- slopvet:receipt:v1 ... -->`. For `go test -json`, parent tests and `t.Run` subtests are counted per individual test event.
 
 When a runner's output format is unrecognized, SlopVet degrades honestly and records `{"status": "unparsed", "method": "none", "passed": null, "failed": null, "skipped": null}`. It never guesses test counts.
 
