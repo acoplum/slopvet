@@ -401,6 +401,10 @@ def stamp_proof(
         junit_path if junit_path is None or junit_path.is_absolute() else (work_dir / junit_path)
     )
     test_summary = parse_test_output(combined_output, junit_path=resolved_junit)
+    if proc.returncode != 0 and test_summary.status == "parsed" and (test_summary.failed or 0) == 0:
+        # Defense in depth: a non-zero command exit with zero parsed failures cannot
+        # establish an honest green test count (e.g. crash, harness failure, or abort).
+        test_summary = TestSummary.unparsed()
     findings_summary = _summarize_slopvet_diff(
         repo_root=repo_root,
         base_sha=git_base,

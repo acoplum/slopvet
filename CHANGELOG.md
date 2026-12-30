@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Go, Cargo, and Bun test-count parsers (`slopvet stamp`):** Added deterministic parsers in `src/slopvet/test_parsers.py` for `go test -json`, `cargo test`, and `bun test` (`#4`), with strict pairing, multi-runner ambiguity rejection, and honest degradation to `status="unparsed"` / `method="none"` on truncated, aborted, spoofed, or unrecognized outputs.
+- **Go, Cargo, and Bun test-count parsers (`slopvet stamp`):** Added deterministic parsers in `src/slopvet/test_parsers.py` for `go test -json`, `cargo test`, and `bun test` (`#4`), with 3-state parser rejection (`absent` / `parsed` / `rejected`), strict 1-to-1 header/summary pairing, multi-runner ambiguity detection, and honest degradation to `status="unparsed"` / `method="none"` on aborts, build/harness errors, truncated streams, mixed outputs, and common stdout collisions.
 
 ## [0.2.0] - 2026-12-20
 

@@ -179,9 +179,16 @@ def test_parse_go_test_json_ignores_stderr_noise_and_unrelated_json() -> None:
             {"Action": "start", "Package": "example.com/a"},
             {"Action": "pass", "Package": "example.com/a", "Elapsed": 0.01},
         ),
-        # Truncated JSON line
+        # Truncated JSON line starting with '{"'
         '{"Action":"run","Package":"example.com/a","Test":"TestOne"}\n'
         '{"Action":"pass","Package":"example.com/a","Test":"TestOne"\n',
+        # Truncated final line cut right after `{` after valid Go JSON events
+        _ndjson(
+            {"Action": "run", "Package": "example.com/a", "Test": "TestOne"},
+            {"Action": "pass", "Package": "example.com/a", "Test": "TestOne"},
+            {"Action": "pass", "Package": "example.com/a"},
+        )
+        + "{\n",
         # Truncated stream: test finished, but no terminal package event emitted
         _ndjson(
             {"Action": "run", "Package": "example.com/a", "Test": "TestOne"},
@@ -470,9 +477,9 @@ def test_parse_cargo_test_unparsed_on_malformed_or_truncated(bad_output: str) ->
 # ---- bun test ----
 
 
-def test_parse_bun_test_single_file_passing() -> None:
+def test_parse_bun_test_single_file_passing_and_snapshots() -> None:
     out = """
-bun test v1.1.38 (bf2f153f)
+bun test v1.5.0 (bf2f153f)
 
 math.test.ts:
 ✓ adds numbers [0.42ms]
@@ -480,6 +487,7 @@ math.test.ts:
 
  2 pass
  0 fail
+ snapshots: +1 added
  2 expect() calls
 Ran 2 tests across 1 file. [14.00ms]
 """
@@ -495,13 +503,13 @@ Ran 2 tests across 1 file. [14.00ms]
     assert parse_test_output(out) == res
 
 
-def test_parse_bun_test_multi_file_fail_skip_todo_error_no_double_count_and_ansi() -> None:
+def test_parse_bun_test_multi_file_fail_skip_todo_snapshot_fail_and_ansi() -> None:
     out = """
-bun test v1.2.4 (fd9a5ea6)
+bun test v1.5.0 (fd9a5ea6)
 
 tests/math.test.ts:
 (pass) math > adds [0.12ms]
-(fail) math > divides [0.30ms]
+(fail) math > snapshot mismatch [0.30ms]
 (skip) math > pending feature
 (todo) math > future feature
 
@@ -509,8 +517,8 @@ tests/math.test.ts:
 \x1b[33m 1 skip\x1b[0m
 \x1b[35m 1 todo\x1b[0m
 \x1b[31m 1 fail\x1b[0m
-\x1b[31m 1 error\x1b[0m
-\x1b[2m 1 snapshot, 3 expect() calls\x1b[0m
+\x1b[31m snapshots: 1 failed\x1b[0m
+\x1b[2m 3 expect() calls\x1b[0m
 Ran 4 tests across 2 files. \x1b[2m[28.00ms]\x1b[0m
 """
     res = parse_bun_test_output(out)
@@ -521,6 +529,41 @@ Ran 4 tests across 2 files. \x1b[2m[28.00ms]\x1b[0m
         "passed": 1,
         "failed": 1,
         "skipped": 2,
+    }
+    assert parse_test_output(out) == res
+
+
+def test_parse_bun_test_concatenated_multiple_runs_sum_counts() -> None:
+    out = """
+bun test v1.5.0 (aaaa1111)
+
+a.test.ts:
+(fail) a > one [0.20ms]
+(fail) a > two [0.15ms]
+
+ 0 pass
+ 2 fail
+Ran 2 tests across 1 file. [10.00ms]
+
+bun test v1.5.0 (aaaa1111)
+
+b.test.ts:
+(pass) b > ok [0.08ms]
+(skip) b > pending
+
+ 1 pass
+ 1 skip
+ 0 fail
+Ran 2 tests across 1 file. [7.00ms]
+"""
+    res = parse_bun_test_output(out)
+    assert res is not None
+    assert res.to_dict() == {
+        "status": "parsed",
+        "method": "bun-test",
+        "passed": 1,
+        "failed": 2,
+        "skipped": 1,
     }
     assert parse_test_output(out) == res
 
@@ -574,12 +617,29 @@ Ran 3 tests across 1 file. [1.25s]
         " 2 pass\n 1 pass\n 0 fail\nRan 3 tests across 1 file. [10.00ms]\n",
         # Invalid duration bracket
         " 2 pass\n 0 fail\nRan 2 tests across 1 file. [not-a-duration]\n",
-        # Ambiguous error outside tests (module load error with 0 fail)
+        # Any `N error` (outside-test error in bun 1.5.0, e.g. throw in describe()) -> unparsed
+        (
+            "bun test v1.5.0 (fd9a5ea6)\n\n"
+            " 1 pass\n 1 skip\n 1 todo\n 1 fail\n 1 error\n"
+            "Ran 4 tests across 1 file. [14.00ms]\n"
+        ),
+        # Module load error with 0 fail and 1 error -> unparsed
         " 0 pass\n 0 fail\n 1 error\nRan 0 tests across 1 file. [8.00ms]\n",
-        # Ambiguous error outside tests alongside passing tests
+        # Outside-test error alongside passing tests -> unparsed
         " 2 pass\n 0 fail\n 1 error\nRan 2 tests across 2 files. [12.00ms]\n",
-        # Ambiguous errors count exceeding fail count
-        " 1 pass\n 1 fail\n 2 errors\nRan 2 tests across 1 file. [12.00ms]\n",
+        # Snapshot failure with 0 fail (never false green) -> unparsed
+        (
+            "bun test v1.5.0 (fd9a5ea6)\n\n"
+            " 1 pass\n 0 fail\n snapshots: 1 failed\n"
+            "Ran 1 test across 1 file. [10.00ms]\n"
+        ),
+        # Two bun test runs where 2nd run aborts without printing Ran footer
+        (
+            "bun test v1.5.0 (aaaa1111)\n\n"
+            " 1 pass\n 0 fail\nRan 1 test across 1 file. [5.00ms]\n\n"
+            "bun test v1.5.0 (aaaa1111)\n\n"
+            "error: process exited early\n"
+        ),
         # Spoofed earlier footer followed by real --bail termination (must never fall back)
         (
             " 9 pass\n"
@@ -597,12 +657,13 @@ Ran 3 tests across 1 file. [1.25s]
             "Ran 9 tests across 1 file. [5.00ms]\n\n"
             "Bailed out after 1 failure\n"
         ),
-        # Valid earlier footer followed by corrupted/invalid final Ran block (must not fall back)
+        # Multiple Ran blocks without pairable `bun test v...` headers -> unparsed
         (
             " 9 pass\n"
             " 0 fail\n"
             "Ran 9 tests across 1 file. [5.00ms]\n\n"
-            " 1 fail\n"
+            " 1 pass\n"
+            " 0 fail\n"
             "Ran 1 test across 1 file. [8.00ms]\n"
         ),
     ],
@@ -618,7 +679,7 @@ def test_parse_bun_test_unparsed_on_malformed_or_ambiguous(bad_output: str) -> N
     }
 
 
-# ---- Priority, cross-runner collision / ambiguity, and stamp integration ----
+# ---- 3-state rejection, priority, multi-runner ambiguity, and stamp integration ----
 
 
 def test_existing_runners_unaffected_and_junit_takes_priority(tmp_path: Path) -> None:
@@ -645,11 +706,64 @@ def test_existing_runners_unaffected_and_junit_takes_priority(tmp_path: Path) ->
 
 
 @pytest.mark.parametrize(
-    "ambiguous_output",
+    "rejected_or_ambiguous_output",
     [
+        # Bun --bail with console.log("5 passed in 0.1s") must NOT fall back to pytest!
+        (
+            "bun test v1.5.0 (aaaa1111)\n\n"
+            "5 passed in 0.1s\n"
+            "(fail) boom [0.20ms]\n"
+            "Bailed out after 1 failure\n"
+            " 0 pass\n 1 fail\nRan 1 test across 1 file. [10.00ms]\n"
+        ),
+        # Bun process.exit(1) (header present, no Ran) + console.log("5 passed in 0.1s")
+        (
+            "bun test v1.5.0 (aaaa1111)\n\n"
+            "5 passed in 0.1s\n"
+        ),
+        # Bun snapshot failure with 0 fail + console.log("5 passed in 0.1s")
+        (
+            "bun test v1.5.0 (aaaa1111)\n\n"
+            "5 passed in 0.1s\n"
+            " 1 pass\n 0 fail\n snapshots: 1 failed\nRan 1 test across 1 file. [10.00ms]\n"
+        ),
+        # Cargo harness=false printing "5 passed in 0.1s" + exit(1) must NOT fall back to pytest!
+        (
+            "5 passed in 0.1s\n\n"
+            "     Running tests/custom_harness.rs (target/debug/deps/custom_harness-abc123)\n"
+            "error: test failed, to rerun pass `-p a --test custom_harness`\n"
+            "Caused by:\n"
+            "  process didn't exit successfully: `target/debug/deps/custom_harness-abc123` "
+            "(exit status: 1)\n"
+        ),
+        # Mixed: cargo compile error + passing bun test must NOT hide cargo failure!
+        (
+            "error[E0425]: cannot find value `x`\n"
+            "error: could not compile `demo` (lib test)\n\n"
+            "bun test v1.5.0 (aaaa1111)\n\n"
+            " 1 pass\n 0 fail\nRan 1 test across 1 file. [5.00ms]\n"
+        ),
+        # Mixed: cargo abort + passing bun test must NOT hide cargo abort!
+        (
+            "running 1 test\n"
+            "error: test failed, to rerun pass `-p d --lib`\n"
+            "Caused by:\n"
+            "  process didn't exit successfully: `target/debug/deps/d-abc` (signal: 6, SIGABRT)\n\n"
+            "bun test v1.5.0 (aaaa1111)\n\n"
+            " 1 pass\n 0 fail\nRan 1 test across 1 file. [5.00ms]\n"
+        ),
+        # Mixed: green Go JSON + unpaired `running 3 tests` (rejected cargo) must be unparsed!
+        (
+            _ndjson(
+                {"Action": "run", "Package": "example.com/a", "Test": "TestOk"},
+                {"Action": "pass", "Package": "example.com/a", "Test": "TestOk", "Elapsed": 0.01},
+                {"Action": "pass", "Package": "example.com/a", "Elapsed": 0.02},
+            )
+            + "\nrunning 3 tests\n"
+        ),
         # Bun test printing a pytest-like line via console.log while another test fails
         (
-            "bun test v1.2.4\n\n"
+            "bun test v1.5.0\n\n"
             "5 passed in 0.1s\n"
             "(pass) logs fake pytest line [0.10ms]\n"
             "(fail) real failure [0.20ms]\n\n"
@@ -675,16 +789,36 @@ def test_existing_runners_unaffected_and_junit_takes_priority(tmp_path: Path) ->
         ),
     ],
 )
-def test_multi_runner_or_colliding_output_degrades_honestly_to_unparsed(
-    ambiguous_output: str,
+def test_rejected_or_multi_runner_output_degrades_honestly_to_unparsed(
+    rejected_or_ambiguous_output: str,
 ) -> None:
-    assert parse_test_output(ambiguous_output).to_dict() == {
+    assert parse_test_output(rejected_or_ambiguous_output).to_dict() == {
         "status": "unparsed",
         "method": "none",
         "passed": None,
         "failed": None,
         "skipped": None,
     }
+
+
+def _init_minimal_repo(repo: Path) -> None:
+    repo.mkdir()
+    subprocess.run(["git", "init", "-b", "main"], cwd=str(repo), check=True, capture_output=True)
+    subprocess.run(
+        ["git", "config", "user.name", "SlopVet Tester"],
+        cwd=str(repo),
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "config", "user.email", "tester@example.com"],
+        cwd=str(repo),
+        check=True,
+        capture_output=True,
+    )
+    (repo / "README.md").write_text("# Demo\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=str(repo), check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=str(repo), check=True, capture_output=True)
 
 
 @pytest.mark.parametrize(
@@ -721,23 +855,7 @@ def test_stamp_proof_end_to_end_with_go_cargo_and_bun_outputs(
     expected_counts: tuple[int, int, int],
 ) -> None:
     repo = tmp_path / "repo"
-    repo.mkdir()
-    subprocess.run(["git", "init", "-b", "main"], cwd=str(repo), check=True, capture_output=True)
-    subprocess.run(
-        ["git", "config", "user.name", "SlopVet Tester"],
-        cwd=str(repo),
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        ["git", "config", "user.email", "tester@example.com"],
-        cwd=str(repo),
-        check=True,
-        capture_output=True,
-    )
-    (repo / "README.md").write_text("# Demo\n", encoding="utf-8")
-    subprocess.run(["git", "add", "."], cwd=str(repo), check=True, capture_output=True)
-    subprocess.run(["git", "commit", "-m", "init"], cwd=str(repo), check=True, capture_output=True)
+    _init_minimal_repo(repo)
 
     receipt, md = stamp_proof([sys.executable, "-c", script], cwd=repo)
     passed, failed, skipped = expected_counts
@@ -749,3 +867,23 @@ def test_stamp_proof_end_to_end_with_go_cargo_and_bun_outputs(
         "skipped": skipped,
     }
     assert f"(`{expected_method}`)" in md
+
+
+def test_stamp_proof_degrades_nonzero_exit_with_zero_parsed_failures_to_unparsed(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    _init_minimal_repo(repo)
+
+    receipt, _ = stamp_proof(
+        [sys.executable, "-c", "import sys; print('5 passed in 0.10s'); sys.exit(1)"],
+        cwd=repo,
+    )
+    assert receipt.exit_code == 1
+    assert receipt.test_summary.to_dict() == {
+        "status": "unparsed",
+        "method": "none",
+        "passed": None,
+        "failed": None,
+        "skipped": None,
+    }
